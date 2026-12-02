@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { Car, Category } from "../../types";
+import { referencePhotosFor } from "../../services/carService";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/ConfirmDialog";
 interface Props {
@@ -18,6 +19,7 @@ export function VehicleEditor({
   saveCar,
   onSaved,
 }: Props) {
+  const photographs = editing ? referencePhotosFor(editing) : [];
   return (
     <Modal
       open={!!editing}
@@ -25,7 +27,7 @@ export function VehicleEditor({
         if (!v) setEditing(null);
       }}
       title={editing?.id ? "Edit vehicle" : "Add a vehicle"}
-      description="Update the local demonstration fleet. Use illustrative photos provided with this project."
+      description="Update the local demonstration fleet. Choose a reference photo matching the model and year."
     >
       {editing && (
         <form
@@ -39,6 +41,14 @@ export function VehicleEditor({
               editing.dailyPrice <= 0
             ) {
               setError("Enter a brand, model and positive daily price.");
+              return;
+            }
+            if (
+              !photographs.some((car) => car.images[0] === editing.images[0])
+            ) {
+              setError(
+                "Choose a reference photo matching the vehicle model and year.",
+              );
               return;
             }
             saveCar({
@@ -169,22 +179,35 @@ export function VehicleEditor({
             />
           </label>
           <label>
-            Illustrative photograph
+            Reference photograph
             <select
-              value={editing.images[0]}
+              required
+              value={
+                photographs.some((car) => car.images[0] === editing.images[0])
+                  ? editing.images[0]
+                  : ""
+              }
               onChange={(e) =>
                 setEditing({
                   ...editing,
-                  images: [e.target.value, "/images/interior.jpg"],
+                  images: [e.target.value],
                 })
               }
             >
-              {["camry", "bmw", "suv", "mercedes"].map((x) => (
-                <option value={`/images/${x}.jpg`} key={x}>
-                  {x} collection
+              <option value="" disabled>
+                Choose a matching photograph
+              </option>
+              {photographs.map((car) => (
+                <option value={car.images[0]} key={car.id}>
+                  {car.brand} {car.model} · {car.year}
                 </option>
               ))}
             </select>
+            {!photographs.length && (
+              <small>
+                No licensed photograph is available for this model and year.
+              </small>
+            )}
           </label>
           <label className="checkbox-label">
             <input

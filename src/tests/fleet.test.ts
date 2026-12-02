@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { initialCars } from "../data/cars";
-import { fleetStorageKey, loadFleet } from "../services/carService";
+import {
+  fleetStorageKey,
+  loadFleet,
+  referencePhotosFor,
+} from "../services/carService";
 import { recommend } from "../services/recommendationService";
 import type { Car } from "../types";
 
@@ -21,6 +25,21 @@ const originalFleet = [
 ];
 
 describe("Kazakhstan demo fleet", () => {
+  it("offers only licensed photos for the selected model and year", () => {
+    expect(
+      referencePhotosFor({
+        brand: "  skoda ",
+        model: " OCTAVIA ",
+        year: 2021,
+      })[0]?.model,
+    ).toBe("Octavia");
+    expect(
+      referencePhotosFor({ brand: "Toyota", model: "Camry", year: 2010 }),
+    ).toEqual([]);
+    expect(
+      referencePhotosFor({ brand: "Toyota", model: "Tucson", year: 2021 }),
+    ).toEqual([]);
+  });
   it("keeps existing booking references and daily rates stable", () => {
     originalFleet.forEach(([brand, model, dailyPrice], index) => {
       expect(

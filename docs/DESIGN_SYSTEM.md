@@ -27,7 +27,7 @@ The spacing scale is based on 4px: 8, 12, 16, 20, 24, 32, 40, 48, 64, 80. Deskto
 
 - Buttons: 48px default height, 7px radius. Orange primary, charcoal secondary, bordered tertiary. Labels describe the result; no decorative arrows. Mobile icon actions are at least 44×44px.
 - Inputs: visible labels, 48px height, thin neutral border and 6px radius; native date/time controls for reliable keyboard/device support.
-- Cards: 10–12px corners, subtle borders, mostly no shadow. Photos use fixed-height crops and correct aspect behavior. Daily prices and important status are easy to scan.
+- Cards: 10–12px corners, subtle borders, mostly no shadow. Fleet photos use fixed-height frames with `object-fit: contain` so the whole vehicle remains visible. Daily prices and important status are easy to scan.
 - Search: a structured form immediately below the hero, with short/long-term tabs. Rental mode changes the proposed date range; actual duration determines the price.
 - Feedback: inline validation, contextual notices, no fabricated success statistics. Booking confirmation clearly identifies the demo nature.
 - Dialogs: Radix portals with overlay, accessible title/description, focus management, Escape dismissal and explicit confirmation for destructive actions.
@@ -39,7 +39,7 @@ Breakpoints: 700px, 900px, 1190px, and 1600px. Fleet cards move from three/two c
 
 ## Motion and imagery
 
-Use short color/hover feedback and a restrained image zoom on hover; no auto-playing motion. Respect `prefers-reduced-motion`. Hero image is eager and priority-loaded. Cards load lazily. All photography is stored locally and optimized to 900px card/1800px hero images; assets total roughly 1 MB. See `ASSETS.md` for licensing and limitations.
+Use short color/hover feedback and a restrained image zoom on hover; no auto-playing motion. Respect `prefers-reduced-motion`. Hero image is eager and priority-loaded. Cards load lazily. All photography is stored locally: 24 model-specific fleet images are optimized to at most 960px (about 4.2 MB combined), with a separate 1800px editorial hero. See `ASSETS.md` for licensing and limitations.
 
 ## References
 

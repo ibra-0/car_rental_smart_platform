@@ -20,7 +20,7 @@ export default function Home() {
         <div className="hero-photo">
           <img
             src="/images/hero.jpg"
-            alt="Dark sports sedan on an open road"
+            alt="Dark sports car on an open road"
             fetchPriority="high"
           />
           <div className="hero-shade" />
@@ -86,39 +86,41 @@ export default function Home() {
               {
                 name: "Economy",
                 copy: "Small footprint. Big possibilities.",
-                image: "camry",
               },
               {
                 name: "Comfort",
                 copy: "Your everyday, elevated.",
-                image: "mercedes",
               },
-              { name: "SUV", copy: "Make room for adventure.", image: "suv" },
+              { name: "SUV", copy: "Make room for adventure." },
               {
                 name: "Premium",
                 copy: "Arrive a little differently.",
-                image: "bmw",
               },
-            ].map((c) => (
-              <Link
-                className="category-card"
-                to={`/cars?category=${c.name}`}
-                key={c.name}
-              >
-                <img
-                  src={`/images/${c.image}.jpg`}
-                  alt={`${c.name} vehicle category`}
-                  loading="lazy"
-                />
-                <div>
-                  <h3>{c.name}</h3>
-                  <p>{c.copy}</p>
-                </div>
-                <span className="category-icon">
-                  <CarFront size={19} />
-                </span>
-              </Link>
-            ))}
+            ].map((c) => {
+              const vehicle = cars.find((car) => car.category === c.name);
+              return (
+                <Link
+                  className="category-card"
+                  to={`/cars?category=${c.name}`}
+                  key={c.name}
+                >
+                  {vehicle && (
+                    <img
+                      src={vehicle.images[0]}
+                      alt={`${vehicle.brand} ${vehicle.model} — ${c.name} category`}
+                      loading="lazy"
+                    />
+                  )}
+                  <div>
+                    <h3>{c.name}</h3>
+                    <p>{c.copy}</p>
+                  </div>
+                  <span className="category-icon">
+                    <CarFront size={19} />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>

@@ -56,26 +56,27 @@ export default function Details() {
           <div className="gallery-main">
             <img
               src={car.images[image]}
-              alt={
-                image === 0
-                  ? `${car.brand} ${car.model} illustrative vehicle`
-                  : "Illustrative vehicle interior"
-              }
+              alt={`${car.brand} ${car.model} — reference photograph ${image + 1}`}
             />
-            <span>Illustrative photography</span>
+            <span>Reference photo · Colour and trim may vary</span>
           </div>
-          <div className="gallery-thumbs">
-            {car.images.map((src, i) => (
-              <button
-                className={image === i ? "active" : ""}
-                key={src}
-                onClick={() => setImage(i)}
-                aria-label={`View ${i === 0 ? "exterior" : "interior"}`}
-              >
-                <img src={src} alt={i === 0 ? "Exterior" : "Interior"} />
-              </button>
-            ))}
-          </div>
+          {car.images.length > 1 && (
+            <div className="gallery-thumbs">
+              {car.images.map((src, i) => (
+                <button
+                  className={image === i ? "active" : ""}
+                  key={src}
+                  onClick={() => setImage(i)}
+                  aria-label={`View photograph ${i + 1}`}
+                >
+                  <img
+                    src={src}
+                    alt={`${car.brand} ${car.model}, view ${i + 1}`}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
           <h2>A good drive, beautifully simple.</h2>
           <p className="description">{car.description}</p>
           <div className="detail-specs">
@@ -98,7 +99,7 @@ export default function Details() {
               </span>
             </div>
           </div>
-          <h3>Everything you need, included.</h3>
+          <h3>Selected vehicle configuration.</h3>
           <div className="features-list">
             {car.features.map((f) => (
               <span key={f}>

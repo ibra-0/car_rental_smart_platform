@@ -100,6 +100,7 @@ export function Layout() {
               <Link to="/dashboard">My bookings</Link>
               <Link to="/login">Sign in</Link>
               <Link to="/admin">Demo administration</Link>
+              <a href="/photo-credits.html">Photo credits</a>
             </div>
             <div>
               <h4>Made for your next move.</h4>

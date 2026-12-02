@@ -5,6 +5,21 @@ import { bookingService, readStore } from "./bookingService";
 
 export const fleetStorageKey = "driverent-cars-v2";
 
+export function referencePhotosFor(
+  vehicle: Pick<Car, "brand" | "model" | "year">,
+): Car[] {
+  return initialCars.filter(
+    (car) =>
+      car.brand.localeCompare(vehicle.brand.trim(), undefined, {
+        sensitivity: "base",
+      }) === 0 &&
+      car.model.localeCompare(vehicle.model.trim(), undefined, {
+        sensitivity: "base",
+      }) === 0 &&
+      car.year === vehicle.year,
+  );
+}
+
 export function loadFleet(): Car[] {
   const current = readStore<Car[] | null>(fleetStorageKey, null);
   if (current) return current;

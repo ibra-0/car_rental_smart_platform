@@ -488,7 +488,7 @@ header {
 .car-photo img {
   height: 100%;
   width: 100%;
-  object-fit: cover;
+  object-fit: contain;
   transition: transform 0.45s;
 }
 .car-photo:hover img {
@@ -999,11 +999,12 @@ footer {
   overflow: hidden;
   position: relative;
   background: #edf0e9;
+  margin-bottom: 32px;
 }
 .gallery-main > img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .gallery-main > span {
   position: absolute;
@@ -1279,7 +1280,8 @@ input:read-only {
 }
 .summary-card > img {
   height: 240px;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--surface);
   width: 100%;
 }
 .summary-card > div {
@@ -1491,7 +1493,8 @@ input:read-only {
 .booking-card > img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--surface);
 }
 .booking-card-body {
   padding: 23px;
@@ -1748,7 +1751,8 @@ td select {
   width: 65px;
   height: 47px;
   border-radius: 5px;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--surface);
 }
 .table-vehicle small {
   display: block;

@@ -30,7 +30,7 @@ const blank: Car = {
   dailyPrice: 25000,
   monthlyDiscount: 0.2,
   available: true,
-  images: ["/images/camry.jpg", "/images/interior.jpg"],
+  images: [],
   features: ["Air conditioning", "Bluetooth audio", "USB charging"],
 };
 export default function Admin() {

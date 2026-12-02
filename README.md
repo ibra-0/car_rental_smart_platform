@@ -6,7 +6,7 @@ Student 1: **Razyyev Ibrakhim (24B030181)** — frontend development, UI/UX, res
 
 ## Frontend
 
-React, TypeScript, Vite, Tailwind CSS, React Router, Lucide and accessible Radix UI primitives. Includes a 12-car demo fleet, search and filters, date-based rental estimates, booking/cancellation, customer history, demo sign-in, recommendations and administration.
+React, TypeScript, Vite, Tailwind CSS, React Router, Lucide and accessible Radix UI primitives. Includes a 24-car Kazakhstan-focused demo fleet with licensed model-specific reference photographs, search and filters, date-based rental estimates, booking/cancellation, customer history, demo sign-in, recommendations and administration.
 
 Use Node.js 26 and npm 11 or newer. From the repository root:
 

@@ -50,35 +50,33 @@ test("complete customer journey and admin operations", async ({ page }) => {
   await expect(page.locator(".recommendation-card").first()).toBeVisible();
   await page.goto("/admin");
   await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Brand", { exact: true })
-    .fill("Demo");
-  await page
-    .getByRole("dialog")
-    .getByLabel("Model", { exact: true })
-    .fill("Tourer");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Brand", { exact: true }).fill("Chevrolet");
+  await dialog.getByLabel("Model", { exact: true }).fill("Onix");
+  await dialog.getByLabel("Year", { exact: true }).fill("2023");
+  await dialog
+    .getByLabel("Reference photograph")
+    .selectOption("/images/fleet/onix.jpg");
   await page.getByRole("button", { name: "Save vehicle" }).click();
-  await expect(page.getByText("Demo Tourer", { exact: true })).toBeVisible();
-  await page
-    .getByRole("button", { name: "Edit Demo Tourer", exact: true })
+  const addedVehicle = page.locator("tbody tr").last();
+  await expect(addedVehicle).toContainText("Chevrolet Onix");
+  await addedVehicle
+    .getByRole("button", { name: "Edit Chevrolet Onix", exact: true })
     .click();
-  await page.getByRole("dialog").getByLabel("Daily price (₸)").fill("29000");
+  await dialog.getByLabel("Daily price (₸)").fill("29000");
   await page.getByRole("button", { name: "Save vehicle" }).click();
-  await expect(
-    page.locator("tr").filter({ hasText: "Demo Tourer" }),
-  ).toContainText("29,000");
-  await page
-    .getByRole("button", { name: "Toggle Demo Tourer availability" })
+  await expect(addedVehicle).toContainText("29,000");
+  await addedVehicle
+    .getByRole("button", { name: "Toggle Chevrolet Onix availability" })
     .click();
-  await expect(
-    page.locator("tr").filter({ hasText: "Demo Tourer" }),
-  ).toContainText("Reserved");
-  await page
-    .getByRole("button", { name: "Delete Demo Tourer", exact: true })
+  await expect(addedVehicle).toContainText("Reserved");
+  await addedVehicle
+    .getByRole("button", { name: "Delete Chevrolet Onix", exact: true })
     .click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.getByText("Demo Tourer", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Chevrolet Onix", { exact: true })).toHaveCount(
+    1,
+  );
   await page.goto("/booking/1");
   await page.getByLabel("Full name", { exact: true }).fill("Demo Customer");
   await page
@@ -239,4 +237,72 @@ test("catalog filters survive reload and same-page navigation", async ({
   ).toHaveValue("");
   await expect(page).toHaveURL(/term=long/);
   await expect(page.locator(".car-card")).toHaveCount(24);
+});
+
+test("vehicle photos stay consistent across catalog, details and administration", async ({
+  page,
+}) => {
+  await page.goto("/cars");
+  await expect(page.locator(".car-photo img")).toHaveCount(24);
+  const photos = await page.locator(".car-photo img").evaluateAll((images) =>
+    images.map((image) => ({
+      src: image.getAttribute("src"),
+      alt: image.getAttribute("alt"),
+    })),
+  );
+  expect(new Set(photos.map((photo) => photo.src)).size).toBe(24);
+  expect(photos.every((photo) => photo.src?.startsWith("/images/fleet/"))).toBe(
+    true,
+  );
+  for (const id of ["12", "18", "22", "23", "24"]) {
+    await page.goto(`/cars/${id}`);
+    await expect(page.locator(".gallery-main img")).toBeVisible();
+    await expect(page.locator(".gallery-thumbs")).toHaveCount(0);
+    expect(
+      await page
+        .locator(".gallery-main img")
+        .evaluate((image) =>
+          (image as HTMLImageElement)
+            .decode()
+            .then(() => (image as HTMLImageElement).naturalWidth),
+        ),
+    ).toBeGreaterThan(0);
+  }
+  await page.goto("/admin");
+  await page
+    .getByRole("button", { name: "Edit Toyota Camry", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Model", { exact: true }).fill("Corolla");
+  await expect(dialog.getByLabel("Reference photograph")).toHaveValue("");
+  await expect(
+    dialog.getByText(
+      "No licensed photograph is available for this model and year.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save vehicle" }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Year", { exact: true }).fill("2021");
+  await dialog
+    .getByLabel("Reference photograph")
+    .selectOption("/images/fleet/corolla.jpg");
+  await page.getByRole("button", { name: "Save vehicle" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto("/cars/1");
+  await expect(
+    page.getByRole("heading", {
+      name: "Toyota Corolla",
+      level: 1,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".gallery-main img")).toHaveAttribute(
+    "src",
+    "/images/fleet/corolla.jpg",
+  );
+  await page.getByRole("link", { name: "Photo credits", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Photo credits", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(24);
 });

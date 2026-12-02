@@ -219,7 +219,7 @@ export const initialCars: Car[] = [
     model: "Onix",
     category: "Economy",
     dailyPrice: 17000,
-    year: 2022,
+    year: 2023,
     passengers: 5,
     transmission: "Automatic",
     fuel: "Petrol",
@@ -227,8 +227,8 @@ export const initialCars: Car[] = [
     images: ["/images/fleet/onix.jpg"],
     available: true,
     description:
-      "The second-generation Onix sedan offers a compact alternative for city trips and longer rentals. This demo configuration uses a 1.0-litre turbo petrol engine with an automatic gearbox.",
-    features: ["Sedan body", "1.0-litre turbo engine", "Separate luggage boot"],
+      "The second-generation Onix sedan offers a compact alternative for city trips and longer rentals. This demo configuration uses a 1.2-litre turbo petrol engine with an automatic gearbox.",
+    features: ["Sedan body", "1.2-litre turbo engine", "Separate luggage boot"],
   },
   {
     id: "14",

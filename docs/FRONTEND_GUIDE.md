@@ -32,7 +32,7 @@ Browser tests use an installed Google Chrome via Playwright’s `channel: 'chrom
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                | Photo-led home, short/long-term date search, location and class selection, featured fleet, categories, benefits, process                    |
 | `/cars`            | Text, brand, class, price, transmission, fuel, availability and selected-period filtering; sorting; results count; reset and mobile filters |
-| `/cars/:id`        | Two-image illustrative gallery, specs, features, demo conditions, live pricing, availability and similar cars                               |
+| `/cars/:id`        | Model-specific reference photography, specs, features, demo conditions, live pricing, availability and similar cars                         |
 | `/booking/:carId`  | Customer validation, pickup/return dates and times, location, terms, pricing breakdown and confirmation                                     |
 | `/login`           | Demo sign-in, validation, password visibility, guest demo entry                                                                             |
 | `/register`        | Demo profile creation and validation                                                                                                        |
@@ -40,7 +40,7 @@ Browser tests use an installed Google Chrome via Playwright’s `channel: 'chrom
 | `/recommendations` | Deterministic budget, duration, capacity, class, transmission and trip-purpose matching with explanations                                   |
 | `/admin`           | Overview, fleet/booking tables, derived analytics, create/edit/delete cars, availability toggles and legal status changes                   |
 
-Unknown routes and vehicle IDs show a recovery state. There are 12 vehicle records in `src/data/cars.ts`. Photography is illustrative and can depict a different model or trim; see `docs/ASSETS.md`.
+Unknown routes and vehicle IDs show a recovery state. There are 24 vehicle records in `src/data/cars.ts`: 6 Economy, 6 Comfort, 8 SUV and 4 Premium models suitable for rental scenarios in Almaty. Each has one local reference photograph of the matching model, generation and body style. Colour and trim may differ; see `docs/ASSETS.md` and the public `/photo-credits.html` page.
 
 ## Stack and architecture
 
@@ -115,3 +115,11 @@ If and when you choose to publish to GitHub:
 ```sh
 git push -u origin main
 ```
+
+## Catalog refresh and administration
+
+The original vehicle IDs 1–12 and their daily rates are retained. The expanded fleet uses explicit per-vehicle years, powertrains, capacities, descriptions and configuration notes rather than deriving them from row positions. All prices remain fictional KZT demo rates.
+
+Fleet state now uses `driverent-cars-v2`. On the first load with a saved v1 fleet, matching original models receive refreshed catalog information, retaining their local price, monthly discount and availability. Renamed and custom vehicles are preserved, deleted original records remain deleted, and the 12 new models are added. Existing booking storage is untouched. The old fleet key is retained as a backup; subsequent v2 edits are loaded without reseeding.
+
+The administration photo selector offers licensed images matching the entered brand, model and selected demo year, ignoring case and accents. Choose a model/year listed in `docs/ASSETS.md` when adding a vehicle. A vehicle cannot be saved with another model's photo. No shared interior is appended. Additional models and years need a corresponding licensed reference added to the catalog first.
