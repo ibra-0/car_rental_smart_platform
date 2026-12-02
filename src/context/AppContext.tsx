@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Car, User, Booking, BookingStatus, RentalPeriod } from "../types";
-import { initialCars } from "../data/cars";
-import { bookingService, readStore } from "../services/bookingService";
+import { bookingService } from "../services/bookingService";
+import { fleetStorageKey, loadFleet } from "../services/carService";
 interface State {
   cars: Car[];
   bookings: Booking[];
@@ -14,13 +14,11 @@ interface State {
 }
 const Context = createContext<State | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [cars, setCars] = useState<Car[]>(() =>
-    readStore("driverent-cars-v1", initialCars),
-  );
+  const [cars, setCars] = useState<Car[]>(loadFleet);
   const [bookings, setBookings] = useState(bookingService.list);
   const [user, setUser] = useState<User | null>(null);
   function storeCars(next: Car[]) {
-    localStorage.setItem("driverent-cars-v1", JSON.stringify(next));
+    localStorage.setItem(fleetStorageKey, JSON.stringify(next));
     setCars(next);
   }
   function storeBookings(next: Booking[]) {

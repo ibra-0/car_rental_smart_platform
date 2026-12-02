@@ -15,7 +15,7 @@ test("complete customer journey and admin operations", async ({ page }) => {
   await page
     .getByRole("combobox", { name: "Brand", exact: true })
     .selectOption("Toyota");
-  await expect(page.locator(".car-card")).toHaveCount(3);
+  await expect(page.locator(".car-card")).toHaveCount(4);
   await page
     .getByRole("combobox", { name: "Vehicle class", exact: true })
     .selectOption("Comfort");
@@ -186,7 +186,7 @@ test("mobile navigation, filters and monthly pricing", async ({ page }) => {
   await page
     .getByRole("combobox", { name: "Vehicle class", exact: true })
     .selectOption("Premium");
-  await expect(page.locator(".car-card")).toHaveCount(3);
+  await expect(page.locator(".car-card")).toHaveCount(4);
   await page.getByRole("button", { name: "Close filters" }).click();
   await page.goto("/cars/1?start=2099-01-01T10:00&end=2099-01-31T10:00");
   await expect(page.locator(".price-total")).toContainText("600,000");
@@ -222,7 +222,7 @@ test("catalog filters survive reload and same-page navigation", async ({
   await expect(
     page.getByRole("combobox", { name: "Sort vehicles" }),
   ).toHaveValue("price-desc");
-  await expect(page.locator(".car-card")).toHaveCount(1);
+  await expect(page.locator(".car-card")).toHaveCount(2);
   await page.getByRole("button", { name: "Clear dates" }).click();
   await expect(
     page.getByRole("combobox", { name: "Brand", exact: true }),
@@ -238,5 +238,5 @@ test("catalog filters survive reload and same-page navigation", async ({
     page.getByRole("combobox", { name: "Vehicle class", exact: true }),
   ).toHaveValue("");
   await expect(page).toHaveURL(/term=long/);
-  await expect(page.locator(".car-card")).toHaveCount(12);
+  await expect(page.locator(".car-card")).toHaveCount(24);
 });

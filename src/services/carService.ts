@@ -1,6 +1,39 @@
 import type { Car, Filters } from "../types";
+import { initialCars } from "../data/cars";
 import { overlaps } from "../utils/rental";
-import { bookingService } from "./bookingService";
+import { bookingService, readStore } from "./bookingService";
+
+export const fleetStorageKey = "driverent-cars-v2";
+
+export function loadFleet(): Car[] {
+  const current = readStore<Car[] | null>(fleetStorageKey, null);
+  if (current) return current;
+
+  const previous = readStore<Car[] | null>("driverent-cars-v1", null);
+  if (!previous) return initialCars;
+
+  // Refresh the original catalog while keeping local prices and availability.
+  const refreshed = previous.map((stored) => {
+    const seed = initialCars.find((car) => car.id === stored.id);
+    const sameModel =
+      seed?.brand === stored.brand &&
+      (seed.model === stored.model ||
+        (stored.id === "5" && stored.model === "Land Cruiser"));
+    return seed && sameModel
+      ? {
+          ...seed,
+          dailyPrice: stored.dailyPrice,
+          monthlyDiscount: stored.monthlyDiscount,
+          available: stored.available,
+        }
+      : stored;
+  });
+  // Original IDs 1–12 stay deleted if removed through demo administration.
+  const added = initialCars.filter((car) => Number(car.id) > 12);
+  const next = [...refreshed, ...added];
+  localStorage.setItem(fleetStorageKey, JSON.stringify(next));
+  return next;
+}
 export function filterCars(cars: Car[], f: Filters) {
   const result = cars.filter(
     (c) =>
