@@ -1,128 +1,74 @@
-# Proposed DriveRent API contract
+# DriveRent API Contract (Frontend ↔ Backend)
 
-**Historical frontend proposal for discussion with Student 2. These proposed contracts are not implemented by the frontend.**
+Base URL: `VITE_API_BASE_URL` (default local: `http://localhost:8010/api/v1`).
+Authentication: `Authorization: Bearer <access_token>` (stored in React memory only).
+Timestamps: ISO-8601 with explicit timezone offset (`Asia/Almaty`, `+05:00`).
 
-The repository now includes Student 2’s backend. See [the actual backend handoff](frontend.md) and its generated OpenAPI for implemented endpoints. This proposal is retained for comparison and must not be treated as the backend specification. The UI remains in mock mode. Student 1 owns the frontend; Student 2 owns persistence, authentication, pricing authority, inventory locks and recommendation implementation.
+---
 
-## Shared conventions
+## Already Implemented in `backend/`
 
-Base URL: `/api`. JSON request/response bodies. Amounts are integer KZT. IDs are opaque strings. Backend timestamps must use ISO 8601 with explicit offsets or UTC; normalize rental operations to `Asia/Almaty`. The current mock uses browser-local `datetime-local` strings; map these explicitly at the integration boundary.
+- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`
+- `GET /cars`, `GET /cars/{id}`
+- `POST /bookings/quote`, `POST /bookings`, `GET /bookings`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`
+- `POST /recommendations`
+- `GET /admin/cars`, `POST /admin/cars`, `PATCH /admin/cars/{id}`
+- `GET /admin/bookings`, `PATCH /admin/bookings/{id}/status`, `GET /admin/stats`
 
-Proposed success envelope: raw resource object, or `{items: T[], total: number, page: number, pageSize: number}` for collections. Proposed error: `{error:{code:string,message:string,fields?:Record<string,string>,requestId?:string}}`. Use 400 for validation, 401 unauthenticated, 403 forbidden, 404 missing, 409 booking/availability conflicts, 422 invalid business transitions and 429 rate limits. The adapter should translate errors to useful inline messages; do not expose stack traces.
+---
 
-Pagination: page/pageSize; server validation required. Filters and sorting must be server-side for a production fleet.
+## New Endpoints Required from Student 2 (Backend) for Exam Requirements
 
-## Models
+### 1. CORS & Admin Vehicle Delete
+- Add `"DELETE"` to `CORSMiddleware(allow_methods=["GET", "POST", "PATCH", "DELETE"])` in `backend/app/main.py`.
+- `DELETE /api/v1/admin/cars/{car_id}` (admin only) -> `204 No Content`. Return `409 Conflict` if the car has active (`pending` or `confirmed`) bookings.
 
-```ts
-interface Car {
-  id: string;
-  brand: string;
-  model: string;
-  year: number;
-  category: "Economy" | "Comfort" | "SUV" | "Premium";
-  description: string;
-  transmission: "Automatic" | "Manual";
-  fuel: "Petrol" | "Diesel" | "Hybrid";
-  passengers: number;
-  dailyPrice: number;
-  monthlyDiscount: number;
-  images: string[];
-  available: boolean;
-  features: string[];
-}
-interface RentalPeriod {
-  start: string;
-  end: string;
-}
-interface User {
-  id: string;
-  name: string;
-  email: string;
-}
-type BookingStatus = "Upcoming" | "Active" | "Completed" | "Cancelled";
-interface Booking extends RentalPeriod {
-  id: string;
-  carId: string;
-  total: number;
-  status: BookingStatus;
-  location: string;
-}
-```
+### 2. User Profile & Admin User Management
+- Add nullable `phone: String(32)` column to `users` table (returned in `GET /auth/me` as `phone`).
+- `PATCH /api/v1/auth/me` (authenticated):
+  - Body: `{"name": "Alex", "phone": "+7 700 123 4567"}`
+  - Returns updated `UserResponse`.
+- `GET /api/v1/admin/users?limit=50&offset=0` (admin only) -> `Page[UserResponse]`.
+- `PATCH /api/v1/admin/users/{user_id}/role` (admin only):
+  - Body: `{"role": "admin" | "user"}` (reject self-demotion with `400`).
 
-The server may extend booking responses with a safe `carSnapshot`, quote breakdown and audit timestamps. Users must never receive another user’s bookings or profile. The local demo currently has no account isolation.
+### 3. Pickup Locations (`locations` table — Entity #4)
+- Table `locations`: `id` PK, `name`, `address`, `district`, `working_hours`, `phone`, `is_active`.
+- Add nullable `location_id` FK -> `locations.id` to `bookings` table; accept optional `location_id` in `POST /bookings` and include nested `location` in `BookingResponse`.
+- Endpoints:
+  - `GET /api/v1/locations` -> `LocationResponse[]` (active only)
+  - `GET /api/v1/admin/locations` -> `LocationResponse[]` (all)
+  - `POST /api/v1/admin/locations` -> `201 LocationResponse`
+  - `PATCH /api/v1/admin/locations/{id}` -> `LocationResponse`
+  - `DELETE /api/v1/admin/locations/{id}` -> `204 No Content`
 
-## Cars and availability
+### 4. Vehicle Reviews (`reviews` table — Entity #5)
+- Table `reviews`: `id` PK, `user_id` FK -> `users.id`, `car_id` FK -> `cars.id`, `booking_id` FK -> `bookings.id` (nullable), `rating` (int 1..5), `comment` (text), `created_at`.
+- Endpoints:
+  - `GET /api/v1/cars/{car_id}/reviews` -> `{"items": [...], "average_rating": 4.8, "total": 5}`
+    - Each item: `{"id", "user_id", "user_name", "car_id", "booking_id", "rating", "comment", "created_at", "car_title"}`
+  - `POST /api/v1/cars/{car_id}/reviews` (authenticated):
+    - Body: `{"rating": 5, "comment": "Great car!"}` -> `201 ReviewResponse`
+  - `DELETE /api/v1/admin/reviews/{review_id}` (admin only) -> `204 No Content`.
 
-| Method | Endpoint                 | Request                                                                                                     | Response                                                                                                                  |
-| ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/cars`                  | Query: query, brand, category, maxPrice, transmission, fuel, availability, sort, start, end, page, pageSize | Paginated Car collection                                                                                                  |
-| GET    | `/cars/:id`              | ID                                                                                                          | Car or 404                                                                                                                |
-| GET    | `/cars/:id/availability` | Query: start, end                                                                                           | `{available:boolean, reason?:string, quote?:{base:number,discount:number,total:number,currency:'KZT'},expiresAt?:string}` |
+### 5. Notifications (`notifications` table — Entity #6)
+- Table `notifications`: `id` PK, `user_id` FK -> `users.id`, `booking_id` FK -> `bookings.id` (nullable), `title`, `message`, `is_read` (bool, default false), `created_at`.
+- Auto-create notification when booking is created, cancelled, or status updated by admin.
+- Endpoints (authenticated):
+  - `GET /api/v1/notifications` -> `{"items": [...], "unread_count": 2}`
+  - `PATCH /api/v1/notifications/{id}/read` -> updated `NotificationResponse`
+  - `POST /api/v1/notifications/read-all` -> `204 No Content`
 
-Availability must check operating status plus overlapping intervals. Do not expose other customers’ identity or complete booking records in availability responses.
-
-## Authentication
-
-| Method | Endpoint         | Request                 | Response                        |
-| ------ | ---------------- | ----------------------- | ------------------------------- |
-| POST   | `/auth/register` | `{name,email,password}` | 201 User, secure session cookie |
-| POST   | `/auth/login`    | `{email,password}`      | User, secure session cookie     |
-| POST   | `/auth/logout`   | Empty                   | 204, invalidate cookie          |
-| GET    | `/auth/me`       | Session cookie          | User or 401                     |
-
-Prefer HttpOnly, Secure, SameSite cookies. Agree CSRF protection and CORS policy. Never return password hashes or put access tokens in browser localStorage. Server must hash passwords, rate-limit sign-in, enforce roles and validate data. Current demo sign-in is unrelated to secure auth and must be replaced.
-
-## Bookings
-
-| Method | Endpoint               | Request                                                                | Response                            |
-| ------ | ---------------------- | ---------------------------------------------------------------------- | ----------------------------------- |
-| GET    | `/bookings`            | Authenticated session; optional status/page                            | Current user’s bookings             |
-| POST   | `/bookings`            | `{carId,start,end,location,termsVersion}` and `Idempotency-Key` header | 201 authoritative Booking and quote |
-| GET    | `/bookings/:id`        | Booking ID, ownership check                                            | Booking                             |
-| PATCH  | `/bookings/:id/cancel` | `{reason?:string}`                                                     | Updated Booking                     |
-
-Frontend must not submit a trusted total or user ID. Server derives user from session, recomputes price, checks eligibility, atomically prevents overlaps, and returns 409 if inventory changed. Agree lead times, minimum duration, time zone, cancellation policy, mileage rules, deposits, and insurance with the team. Customer may cancel Upcoming only under the current demo assumption.
-
-## Recommendations
-
-`POST /recommendations`
-
-```json
-{
-  "budget": 35000,
-  "budgetType": "daily",
-  "days": 3,
-  "passengers": 2,
-  "category": "",
-  "transmission": "Automatic",
-  "purpose": "City driving"
-}
-```
-
-Proposed response: `{items:[{car:Car,score:number,reasons:string[]}],algorithmVersion:string}`. Budget type is `daily|total`; empty preference means no preference. Purposes: City driving, Business trip, Family travel, Long-distance travel, Premium experience. Server validates bounds and prices. Mock scoring is deterministic and is not a trained AI model. The actual algorithm belongs to Student 2.
-
-## Administration
-
-All endpoints require server-enforced admin authorization; frontend visibility is not security.
-
-| Method | Endpoint                     | Request                                            | Response                           |
-| ------ | ---------------------------- | -------------------------------------------------- | ---------------------------------- |
-| GET    | `/admin/cars`                | Pagination/filter query                            | Paginated Car collection           |
-| POST   | `/admin/cars`                | Car fields without ID                              | 201 Car                            |
-| PATCH  | `/admin/cars/:id`            | Mutable car fields; optimistic version recommended | Updated Car                        |
-| DELETE | `/admin/cars/:id`            | ID                                                 | 204; 409 with open reservations    |
-| GET    | `/admin/bookings`            | Pagination/status query                            | Paginated admin booking collection |
-| PATCH  | `/admin/bookings/:id/status` | `{status,version?}`                                | Updated Booking                    |
-
-Current state transitions: Upcoming → Active/Cancelled; Active → Completed; closed states cannot reopen. Agree automatic activation/completion and administrative exceptions with Student 2. Consider soft deletion, audit logs, image uploads and reservation snapshots to preserve history.
-
-## Integration checklist
-
-1. Agree these contracts, pricing/eligibility assumptions, time zones and error codes with Student 2.
-2. Replace synchronous mock service/context operations with the typed HTTP adapter; implement async loading/error/retry states and server validation feedback.
-3. Map local date/time controls to offset-aware timestamps and server quotes.
-4. Implement session lifecycle, account-scoped history, ownership and admin permissions on the server.
-5. Add atomic inventory locking and idempotency for booking creation.
-6. Replace the recommendation service behind its existing interface.
-7. Add contract tests and integration E2E tests against a test backend. Do not ship the local mock admin as production security.
+### 6. Global Multi-Entity Search (Search Requirement — 3+ entity types)
+- `GET /api/v1/search?q=<query>&limit=6` (public, optional Bearer token):
+  - Searches `cars` (brand/model/car_class/description), `locations` (name/address/district), `reviews` (comment/car title), and `bookings` (if authenticated: user's bookings, or all bookings for admin).
+  - Response:
+    ```json
+    {
+      "query": "camry",
+      "cars": [],
+      "locations": [],
+      "reviews": [],
+      "bookings": []
+    }
+    ```

@@ -1,81 +1,89 @@
-import type { Car, Filters } from "../types";
-import { initialCars } from "../data/cars";
-import { overlaps } from "../utils/rental";
-import { bookingService, readStore } from "./bookingService";
+import type { Car, CarInput, Filters, PageResult } from "../types";
+import { toAlmatyIso } from "../utils/rental";
+import { apiRequest } from "./api";
+import {
+  mapCar,
+  mapPage,
+  toCarPayload,
+  type CarDto,
+  type PageDto,
+} from "./mappers";
 
-export const fleetStorageKey = "driverent-cars-v2";
-
-export function referencePhotosFor(
-  vehicle: Pick<Car, "brand" | "model" | "year">,
-): Car[] {
-  return initialCars.filter(
-    (car) =>
-      car.brand.localeCompare(vehicle.brand.trim(), undefined, {
-        sensitivity: "base",
-      }) === 0 &&
-      car.model.localeCompare(vehicle.model.trim(), undefined, {
-        sensitivity: "base",
-      }) === 0 &&
-      car.year === vehicle.year,
-  );
-}
-
-export function loadFleet(): Car[] {
-  const current = readStore<Car[] | null>(fleetStorageKey, null);
-  if (current) return current;
-
-  const previous = readStore<Car[] | null>("driverent-cars-v1", null);
-  if (!previous) return initialCars;
-
-  // Refresh the original catalog while keeping local prices and availability.
-  const refreshed = previous.map((stored) => {
-    const seed = initialCars.find((car) => car.id === stored.id);
-    const sameModel =
-      seed?.brand === stored.brand &&
-      (seed.model === stored.model ||
-        (stored.id === "5" && stored.model === "Land Cruiser"));
-    return seed && sameModel
-      ? {
-          ...seed,
-          dailyPrice: stored.dailyPrice,
-          monthlyDiscount: stored.monthlyDiscount,
-          available: stored.available,
-        }
-      : stored;
-  });
-  // Original IDs 1–12 stay deleted if removed through demo administration.
-  const added = initialCars.filter((car) => Number(car.id) > 12);
-  const next = [...refreshed, ...added];
-  localStorage.setItem(fleetStorageKey, JSON.stringify(next));
-  return next;
-}
-export function filterCars(cars: Car[], f: Filters) {
-  const result = cars.filter(
-    (c) =>
-      (c.brand + " " + c.model).toLowerCase().includes(f.query.toLowerCase()) &&
-      (!f.brand || c.brand === f.brand) &&
-      (!f.category || c.category === f.category) &&
-      c.dailyPrice <= f.maxPrice &&
-      (!f.transmission || c.transmission === f.transmission) &&
-      (!f.fuel || c.fuel === f.fuel) &&
-      (!f.availability || c.available === (f.availability === "available")) &&
-      (!(f.start && f.end) ||
-        !bookingService
-          .list()
-          .some(
-            (b) =>
-              b.carId === c.id &&
-              b.status !== "Cancelled" &&
-              overlaps({ start: f.start!, end: f.end! }, b),
-          )),
-  );
-  return f.sort === "price-asc"
-    ? result.sort((a, b) => a.dailyPrice - b.dailyPrice)
-    : f.sort === "price-desc"
-      ? result.sort((a, b) => b.dailyPrice - a.dailyPrice)
-      : result;
-}
 export const carService = {
-  list: (cars: Car[]) => cars,
-  get: (cars: Car[], id: string) => cars.find((c) => c.id === id),
+  async list(
+    filters?: Partial<Filters>,
+    limit = 100,
+    offset = 0,
+  ): Promise<PageResult<Car>> {
+    const query = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    if (filters?.query?.trim()) query.set("q", filters.query.trim());
+    if (filters?.brand) query.set("brand", filters.brand);
+    if (filters?.category) query.set("car_class", filters.category);
+    if (filters?.maxPrice && filters.maxPrice < 100000) {
+      query.set("max_price", String(filters.maxPrice));
+    }
+    if (filters?.sort === "price_asc" || filters?.sort === "price_desc") {
+      query.set("sort", filters.sort);
+    }
+    if (filters?.start && filters?.end) {
+      query.set("starts_at", toAlmatyIso(filters.start));
+      query.set("ends_at", toAlmatyIso(filters.end));
+    }
+    const dto = await apiRequest<PageDto<CarDto>>(`/cars?${query}`);
+    return mapPage(dto, mapCar);
+  },
+
+  async get(id: number): Promise<Car> {
+    return mapCar(await apiRequest<CarDto>(`/cars/${id}`));
+  },
+
+  async adminList(limit = 100, offset = 0): Promise<PageResult<Car>> {
+    const query = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    const dto = await apiRequest<PageDto<CarDto>>(`/admin/cars?${query}`);
+    return mapPage(dto, mapCar);
+  },
+
+  async create(input: CarInput): Promise<Car> {
+    return mapCar(
+      await apiRequest<CarDto>("/admin/cars", {
+        method: "POST",
+        body: JSON.stringify(toCarPayload(input)),
+      }),
+    );
+  },
+
+  async update(id: number, input: Partial<CarInput>): Promise<Car> {
+    const payload: Record<string, unknown> = {};
+    if (input.brand !== undefined) payload.brand = input.brand.trim();
+    if (input.model !== undefined) payload.model = input.model.trim();
+    if (input.year !== undefined) payload.year = input.year;
+    if (input.carClass !== undefined) payload.car_class = input.carClass;
+    if (input.transmission !== undefined)
+      payload.transmission = input.transmission;
+    if (input.seats !== undefined) payload.seats = input.seats;
+    if (input.description !== undefined)
+      payload.description = input.description.trim();
+    if (input.imageUrl !== undefined) payload.image_url = input.imageUrl.trim();
+    if (input.hourlyPrice !== undefined)
+      payload.hourly_price = input.hourlyPrice;
+    if (input.dailyPrice !== undefined) payload.daily_price = input.dailyPrice;
+    if (input.isActive !== undefined) payload.is_active = input.isActive;
+
+    return mapCar(
+      await apiRequest<CarDto>(`/admin/cars/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    );
+  },
+
+  async remove(id: number): Promise<void> {
+    await apiRequest<void>(`/admin/cars/${id}`, { method: "DELETE" });
+  },
 };

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import type { Filters } from "../types";
-import { useApp } from "../context/AppContext";
-import { filterCars } from "../services/carService";
+import type { Car, Filters } from "../types";
+import { carService } from "../services/carService";
+import { useI18n } from "../i18n";
 import { CarGrid, EmptyState, PageHeading } from "../components/Common";
 import { Button } from "../components/ui/Button";
 import { money, validateDates } from "../utils/rental";
@@ -12,40 +12,91 @@ import {
   updateCatalogParam,
   clearRentalDates,
 } from "../utils/catalogFilters";
+
 export default function Catalog() {
-  const { cars } = useApp();
+  const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const [mobile, setMobile] = useState(false);
+  const [cars, setCars] = useState<Car[]>([]);
+  const [brands, setBrands] = useState<string[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const filters = parseCatalogFilters(params);
+  const dateErrorKey =
+    filters.start && filters.end
+      ? validateDates({ start: filters.start, end: filters.end })
+      : "";
+
+  useEffect(() => {
+    let active = true;
+    carService
+      .list({}, 100, 0)
+      .then((page) => {
+        if (!active) return;
+        setBrands([...new Set(page.items.map((c) => c.brand))].sort());
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const paramsKey = params.toString();
+  useEffect(() => {
+    if (dateErrorKey) return;
+    let active = true;
+    const parsed = parseCatalogFilters(new URLSearchParams(paramsKey));
+    carService
+      .list(parsed, 100, 0)
+      .then((page) => {
+        if (!active) return;
+        setCars(page.items);
+        setTotal(page.total);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : t("error.generic"));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [paramsKey, dateErrorKey, t]);
+
+  const displayedCars = dateErrorKey ? [] : cars;
+  const displayedTotal = dateErrorKey ? 0 : total;
+
   function update<K extends keyof Filters>(key: K, value: Filters[K]) {
     setParams((current) => updateCatalogParam(current, key, value), {
       replace: true,
     });
   }
-  const result = filterCars(cars, filters);
+
   const periodQuery = new URLSearchParams();
-  for (const key of ["start", "end", "location", "term"]) {
+  for (const key of ["start", "end", "locationId", "term"]) {
     const value = params.get(key);
     if (value) periodQuery.set(key, value);
   }
   const query = periodQuery.size ? "?" + periodQuery : "";
-  const dateError =
-    filters.start && filters.end
-      ? validateDates({ start: filters.start, end: filters.end })
-      : "";
+
   return (
     <div className="container page">
       <PageHeading
-        eyebrow="The DriveRent collection"
-        title="Find your kind of freedom."
-        text="City errands, mountain air, or a new routine. There’s a drive for that."
+        eyebrow={t("catalog.eyebrow")}
+        title={t("catalog.title")}
+        text={t("catalog.text")}
       />
       <div className="catalog-toolbar">
         <label className="search-input">
           <Search size={19} />
           <input
-            aria-label="Search vehicles"
-            placeholder="Search by brand or model…"
+            aria-label={t("catalog.searchAria")}
+            placeholder={t("catalog.searchPlaceholder")}
             value={filters.query}
             onChange={(e) => update("query", e.target.value)}
           />
@@ -57,26 +108,24 @@ export default function Catalog() {
           aria-expanded={mobile}
           onClick={() => setMobile(!mobile)}
         >
-          <SlidersHorizontal size={17} /> Filters
+          <SlidersHorizontal size={17} /> {t("catalog.filters")}
         </Button>
         <label className="sort-label">
-          Sort by
+          {t("catalog.sortBy")}
           <select
-            aria-label="Sort vehicles"
+            aria-label={t("catalog.sortAria")}
             value={filters.sort}
             onChange={(e) => update("sort", e.target.value)}
           >
-            <option value="relevance">Recommended</option>
-            <option value="price-asc">Price: low to high</option>
-            <option value="price-desc">Price: high to low</option>
+            <option value="price_asc">{t("catalog.sortPriceAsc")}</option>
+            <option value="price_desc">{t("catalog.sortPriceDesc")}</option>
           </select>
         </label>
       </div>
       {params.get("start") && (
         <div className="notice">
-          Your trip: {params.get("start")?.replace("T", " ")} —{" "}
-          {params.get("end")?.replace("T", " ")} ·{" "}
-          {params.get("location") || "Almaty city centre"}{" "}
+          {t("catalog.yourTrip")}: {params.get("start")?.replace("T", " ")} —{" "}
+          {params.get("end")?.replace("T", " ")}{" "}
           <button
             className="text-link"
             onClick={() => {
@@ -85,13 +134,18 @@ export default function Catalog() {
               });
             }}
           >
-            Clear dates
+            {t("catalog.clearDates")}
           </button>
         </div>
       )}
-      {dateError && (
+      {dateErrorKey && (
         <p role="alert" className="error">
-          {dateError}
+          {t(dateErrorKey)}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
         </p>
       )}
       <div className="catalog-layout">
@@ -100,106 +154,74 @@ export default function Catalog() {
           className={mobile ? "filter-panel show" : "filter-panel"}
         >
           <div className="row between">
-            <h3>Refine your drive</h3>
+            <h3>{t("catalog.refine")}</h3>
             <button
               className="icon-button filter-toggle"
               onClick={() => setMobile(false)}
-              aria-label="Close filters"
+              aria-label={t("catalog.closeFilters")}
             >
               <X size={18} />
             </button>
           </div>
           <label>
-            Brand
+            {t("catalog.brand")}
             <select
               value={filters.brand}
               onChange={(e) => update("brand", e.target.value)}
             >
-              <option value="">All brands</option>
-              {[...new Set(cars.map((c) => c.brand))].sort().map((x) => (
-                <option key={x}>{x}</option>
+              <option value="">{t("catalog.allBrands")}</option>
+              {brands.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
               ))}
             </select>
           </label>
           <label>
-            Vehicle class
+            {t("catalog.vehicleClass")}
             <select
               value={filters.category}
               onChange={(e) => update("category", e.target.value)}
             >
-              <option value="">All classes</option>
-              {["Economy", "Comfort", "SUV", "Premium"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
+              <option value="">{t("catalog.allClasses")}</option>
+              <option value="economy">{t("class.economy")}</option>
+              <option value="comfort">{t("class.comfort")}</option>
+              <option value="suv">{t("class.suv")}</option>
             </select>
           </label>
           <label>
-            Daily budget{" "}
-            <span className="range-value">Up to {money(filters.maxPrice)}</span>
+            {t("catalog.dailyBudget")}{" "}
+            <span className="range-value">
+              {t("catalog.upTo", { price: money(filters.maxPrice) })}
+            </span>
             <input
               type="range"
-              min="14000"
+              min="10000"
               max="100000"
               step="1000"
               value={filters.maxPrice}
               onChange={(e) => update("maxPrice", +e.target.value)}
             />
           </label>
-          <label>
-            Transmission
-            <select
-              value={filters.transmission}
-              onChange={(e) => update("transmission", e.target.value)}
-            >
-              <option value="">Any transmission</option>
-              <option>Automatic</option>
-              <option>Manual</option>
-            </select>
-          </label>
-          <label>
-            Fuel type
-            <select
-              value={filters.fuel}
-              onChange={(e) => update("fuel", e.target.value)}
-            >
-              <option value="">Any fuel</option>
-              <option>Petrol</option>
-              <option>Diesel</option>
-              <option>Hybrid</option>
-            </select>
-          </label>
-          <label>
-            Availability
-            <select
-              value={filters.availability}
-              onChange={(e) => update("availability", e.target.value)}
-            >
-              <option value="">All vehicles</option>
-              <option value="available">Available now</option>
-              <option value="reserved">Currently reserved</option>
-            </select>
-          </label>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setParams({});
-            }}
-          >
-            Reset filters
+          <Button variant="outline" onClick={() => setParams({})}>
+            {t("catalog.resetFilters")}
           </Button>
           <div className="filter-note">
-            A longer stay?<p>Save 20% on rentals of 30 days or more.</p>
+            {t("catalog.longerStay")}
+            <p>{t("catalog.longerStayNote")}</p>
           </div>
         </aside>
         <div>
           <div className="results-line">
-            <span>
-              <strong>{result.length}</strong> vehicles for your next chapter
-            </span>
-            <span>Prices per day · KZT</span>
+            <span>{t("catalog.resultsCount", { count: displayedTotal })}</span>
+            <span>{t("catalog.pricesPerDay")}</span>
           </div>
-          {result.length ? (
-            <CarGrid cars={result} query={query} />
+          {loading && !dateErrorKey ? (
+            <div className="loading" role="status">
+              {t("app.loading")}
+            </div>
+          ) : displayedCars.length ? (
+            <CarGrid cars={displayedCars} query={query} />
           ) : (
             <EmptyState />
           )}

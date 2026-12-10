@@ -1,69 +1,49 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { Car, Category } from "../../types";
-import { referencePhotosFor } from "../../services/carService";
+import type { CarClass, CarInput, Transmission } from "../../types";
+import { useI18n } from "../../i18n";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/ConfirmDialog";
-interface Props {
-  editing: Car | null;
-  setEditing: Dispatch<SetStateAction<Car | null>>;
-  error: string;
-  setError: (message: string) => void;
-  saveCar: (car: Car) => void;
-  onSaved: () => void;
+
+export interface EditingCar extends CarInput {
+  id?: number;
 }
+
+interface Props {
+  editing: EditingCar | null;
+  setEditing: Dispatch<SetStateAction<EditingCar | null>>;
+  error: string;
+  saving: boolean;
+  onSubmit: (car: EditingCar) => Promise<void>;
+}
+
 export function VehicleEditor({
   editing,
   setEditing,
   error,
-  setError,
-  saveCar,
-  onSaved,
+  saving,
+  onSubmit,
 }: Props) {
-  const photographs = editing ? referencePhotosFor(editing) : [];
+  const { t } = useI18n();
   return (
     <Modal
       open={!!editing}
       onOpenChange={(v) => {
         if (!v) setEditing(null);
       }}
-      title={editing?.id ? "Edit vehicle" : "Add a vehicle"}
-      description="Update the local demonstration fleet. Choose a reference photo matching the model and year."
+      title={editing?.id ? t("admin.editVehicle") : t("admin.newVehicle")}
+      description={t("admin.vehicleDesc")}
     >
       {editing && (
         <form
           className="vehicle-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (
-              !editing.brand.trim() ||
-              !editing.model.trim() ||
-              !Number.isFinite(editing.dailyPrice) ||
-              editing.dailyPrice <= 0
-            ) {
-              setError("Enter a brand, model and positive daily price.");
-              return;
-            }
-            if (
-              !photographs.some((car) => car.images[0] === editing.images[0])
-            ) {
-              setError(
-                "Choose a reference photo matching the vehicle model and year.",
-              );
-              return;
-            }
-            saveCar({
-              ...editing,
-              brand: editing.brand.trim(),
-              model: editing.model.trim(),
-              id: editing.id || crypto.randomUUID(),
-            });
-            setEditing(null);
-            onSaved();
+            void onSubmit(editing);
           }}
         >
           <div className="form-grid">
             <label>
-              Brand
+              {t("admin.brand")}
               <input
                 required
                 value={editing.brand}
@@ -73,7 +53,7 @@ export function VehicleEditor({
               />
             </label>
             <label>
-              Model
+              {t("admin.model")}
               <input
                 required
                 value={editing.model}
@@ -83,12 +63,12 @@ export function VehicleEditor({
               />
             </label>
             <label>
-              Year
+              {t("admin.year")}
               <input
                 required
                 type="number"
-                min="2000"
-                max={new Date().getFullYear() + 1}
+                min="1990"
+                max="2100"
                 value={editing.year}
                 onChange={(e) =>
                   setEditing({ ...editing, year: +e.target.value })
@@ -96,27 +76,39 @@ export function VehicleEditor({
               />
             </label>
             <label>
-              Class
+              {t("admin.colClass")}
               <select
-                value={editing.category}
+                value={editing.carClass}
                 onChange={(e) =>
                   setEditing({
                     ...editing,
-                    category: e.target.value as Category,
+                    carClass: e.target.value as CarClass,
                   })
                 }
               >
-                {["Economy", "Comfort", "SUV", "Premium"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
+                <option value="economy">{t("class.economy")}</option>
+                <option value="comfort">{t("class.comfort")}</option>
+                <option value="suv">{t("class.suv")}</option>
               </select>
             </label>
             <label>
-              Daily price (₸)
+              {t("admin.hourlyPrice")}
               <input
                 required
                 type="number"
-                min="1"
+                min="100"
+                value={editing.hourlyPrice}
+                onChange={(e) =>
+                  setEditing({ ...editing, hourlyPrice: +e.target.value })
+                }
+              />
+            </label>
+            <label>
+              {t("admin.dailyPrice")}
+              <input
+                required
+                type="number"
+                min="1000"
                 value={editing.dailyPrice}
                 onChange={(e) =>
                   setEditing({ ...editing, dailyPrice: +e.target.value })
@@ -124,52 +116,47 @@ export function VehicleEditor({
               />
             </label>
             <label>
-              Passengers
+              {t("admin.seats")}
               <input
                 required
                 type="number"
                 min="1"
                 max="9"
-                value={editing.passengers}
+                value={editing.seats}
                 onChange={(e) =>
-                  setEditing({ ...editing, passengers: +e.target.value })
+                  setEditing({ ...editing, seats: +e.target.value })
                 }
               />
             </label>
             <label>
-              Transmission
+              {t("details.transmission")}
               <select
                 value={editing.transmission}
                 onChange={(e) =>
                   setEditing({
                     ...editing,
-                    transmission: e.target.value as Car["transmission"],
+                    transmission: e.target.value as Transmission,
                   })
                 }
               >
-                <option>Automatic</option>
-                <option>Manual</option>
-              </select>
-            </label>
-            <label>
-              Fuel
-              <select
-                value={editing.fuel}
-                onChange={(e) =>
-                  setEditing({
-                    ...editing,
-                    fuel: e.target.value as Car["fuel"],
-                  })
-                }
-              >
-                <option>Petrol</option>
-                <option>Diesel</option>
-                <option>Hybrid</option>
+                <option value="automatic">{t("transmission.automatic")}</option>
+                <option value="manual">{t("transmission.manual")}</option>
               </select>
             </label>
           </div>
           <label>
-            Description
+            {t("admin.imageUrl")}
+            <input
+              required
+              value={editing.imageUrl}
+              onChange={(e) =>
+                setEditing({ ...editing, imageUrl: e.target.value })
+              }
+              placeholder="/images/fleet/camry.jpg"
+            />
+          </label>
+          <label>
+            {t("admin.description")}
             <textarea
               required
               value={editing.description}
@@ -178,53 +165,24 @@ export function VehicleEditor({
               }
             />
           </label>
-          <label>
-            Reference photograph
-            <select
-              required
-              value={
-                photographs.some((car) => car.images[0] === editing.images[0])
-                  ? editing.images[0]
-                  : ""
-              }
-              onChange={(e) =>
-                setEditing({
-                  ...editing,
-                  images: [e.target.value],
-                })
-              }
-            >
-              <option value="" disabled>
-                Choose a matching photograph
-              </option>
-              {photographs.map((car) => (
-                <option value={car.images[0]} key={car.id}>
-                  {car.brand} {car.model} · {car.year}
-                </option>
-              ))}
-            </select>
-            {!photographs.length && (
-              <small>
-                No licensed photograph is available for this model and year.
-              </small>
-            )}
-          </label>
           <label className="checkbox-label">
             <input
               type="checkbox"
-              checked={editing.available}
+              checked={editing.isActive}
               onChange={(e) =>
-                setEditing({ ...editing, available: e.target.checked })
+                setEditing({ ...editing, isActive: e.target.checked })
               }
             />
-            Available for booking
+            {t("admin.activeLabel")}
           </label>
           {error && (
             <p role="alert" className="error">
               {error}
             </p>
           )}
-          <Button type="submit">Save vehicle</Button>
+          <Button type="submit" disabled={saving}>
+            {t("admin.saveVehicle")}
+          </Button>
         </form>
       )}
     </Modal>

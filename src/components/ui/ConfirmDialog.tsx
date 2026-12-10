@@ -1,7 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { useI18n } from "../../i18n";
 import { Button } from "./Button";
+
 export function Modal({
   open,
   onOpenChange,
@@ -34,6 +36,7 @@ export function Modal({
     </Dialog.Root>
   );
 }
+
 export function ConfirmDialog({
   title,
   description,
@@ -45,6 +48,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
@@ -55,10 +59,10 @@ export function ConfirmDialog({
           <Dialog.Description>{description}</Dialog.Description>
           <div className="row end">
             <Dialog.Close asChild>
-              <Button variant="outline">Keep it</Button>
+              <Button variant="outline">{t("dialog.cancel")}</Button>
             </Dialog.Close>
             <Dialog.Close asChild>
-              <Button onClick={onConfirm}>Confirm</Button>
+              <Button onClick={onConfirm}>{t("dialog.confirm")}</Button>
             </Dialog.Close>
           </div>
         </Dialog.Content>

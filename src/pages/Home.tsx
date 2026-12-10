@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Compass,
@@ -8,12 +9,42 @@ import {
   CalendarCheck,
   KeyRound,
 } from "lucide-react";
+import type { Car, CarClass } from "../types";
+import { carService } from "../services/carService";
+import { useI18n } from "../i18n";
 import { SearchBar } from "../components/SearchBar";
 import { CarGrid, Benefits } from "../components/Common";
 import { Button } from "../components/ui/Button";
-import { useApp } from "../context/AppContext";
+
 export default function Home() {
-  const { cars } = useApp();
+  const { t } = useI18n();
+  const [cars, setCars] = useState<Car[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    carService
+      .list({}, 12, 0)
+      .then((page) => {
+        if (active) setCars(page.items);
+      })
+      .catch(() => {
+        if (active) setCars([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const categories: { id: CarClass; name: string; copy: string }[] = [
+    { id: "economy", name: t("class.economy"), copy: t("home.catEconomyCopy") },
+    { id: "comfort", name: t("class.comfort"), copy: t("home.catComfortCopy") },
+    { id: "suv", name: t("class.suv"), copy: t("home.catSuvCopy") },
+  ];
+
   return (
     <>
       <section className="hero container">
@@ -26,27 +57,27 @@ export default function Home() {
           <div className="hero-shade" />
           <div className="hero-copy">
             <span className="hero-label">
-              <span /> Your journey, your way
+              <span /> {t("home.heroLabel")}
             </span>
             <h1>
-              A better way
+              {t("home.heroTitle1")}
               <br />
-              to drive.
+              {t("home.heroTitle2")}
             </h1>
             <p>
-              From city streets to weekend escapes.
+              {t("home.heroText1")}
               <br />
-              Find the right car for wherever life takes you.
+              {t("home.heroText2")}
             </p>
             <Button asChild>
-              <Link to="/cars">Explore our fleet</Link>
+              <Link to="/cars">{t("home.heroCta")}</Link>
             </Button>
           </div>
           <div className="hero-caption">
             <MapPin size={16} />
-            <span>Good roads. Great possibilities.</span>
+            <span>{t("home.heroCaption")}</span>
           </div>
-          <div className="hero-side">Built around your journey</div>
+          <div className="hero-side">{t("home.heroSide")}</div>
         </div>
         <SearchBar />
       </section>
@@ -54,60 +85,45 @@ export default function Home() {
       <section className="section container">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">The right car changes everything</span>
-            <h2>Meet your next drive.</h2>
-            <p>Thoughtfully selected. Ready for the road.</p>
+            <span className="eyebrow">{t("home.featuredEyebrow")}</span>
+            <h2>{t("home.featuredTitle")}</h2>
+            <p>{t("home.featuredText")}</p>
           </div>
           <Button asChild variant="outline">
-            <Link to="/cars">View all cars</Link>
+            <Link to="/cars">{t("home.viewAllCars")}</Link>
           </Button>
         </div>
-        <CarGrid cars={cars.filter((c) => c.available).slice(0, 3)} />
-        <p className="photo-note">
-          Vehicle photography is illustrative. All rates are fictional demo
-          prices.
-        </p>
+        {loading ? (
+          <div className="loading" role="status">
+            {t("app.loading")}
+          </div>
+        ) : (
+          <CarGrid cars={cars.slice(0, 3)} />
+        )}
+        <p className="photo-note">{t("home.photoNote")}</p>
       </section>
       <section className="categories-section">
         <div className="container">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">Every kind of journey</span>
-              <h2>What’s your driving style?</h2>
+              <span className="eyebrow">{t("home.categoriesEyebrow")}</span>
+              <h2>{t("home.categoriesTitle")}</h2>
             </div>
-            <p>
-              A little everyday freedom.
-              <br />
-              Or something out of the ordinary.
-            </p>
+            <p>{t("home.categoriesText")}</p>
           </div>
-          <div className="category-grid">
-            {[
-              {
-                name: "Economy",
-                copy: "Small footprint. Big possibilities.",
-              },
-              {
-                name: "Comfort",
-                copy: "Your everyday, elevated.",
-              },
-              { name: "SUV", copy: "Make room for adventure." },
-              {
-                name: "Premium",
-                copy: "Arrive a little differently.",
-              },
-            ].map((c) => {
-              const vehicle = cars.find((car) => car.category === c.name);
+          <div className="category-grid category-grid-3">
+            {categories.map((c) => {
+              const vehicle = cars.find((car) => car.carClass === c.id);
               return (
                 <Link
                   className="category-card"
-                  to={`/cars?category=${c.name}`}
-                  key={c.name}
+                  to={`/cars?category=${c.id}`}
+                  key={c.id}
                 >
                   {vehicle && (
                     <img
-                      src={vehicle.images[0]}
-                      alt={`${vehicle.brand} ${vehicle.model} — ${c.name} category`}
+                      src={vehicle.imageUrl}
+                      alt={`${vehicle.brand} ${vehicle.model}`}
                       loading="lazy"
                     />
                   )}
@@ -128,52 +144,36 @@ export default function Home() {
         <div className="finder-art">
           <Compass strokeWidth={0.7} />
           <div className="finder-art-label">
-            <Sparkles size={18} /> A little direction goes a long way.
+            <Sparkles size={18} /> {t("home.finderArtLabel")}
           </div>
         </div>
         <div>
-          <span className="eyebrow">Less searching. More driving.</span>
+          <span className="eyebrow">{t("home.finderEyebrow")}</span>
           <h2>
-            Your plans.
+            {t("home.finderTitle1")}
             <br />
-            Your perfect match.
+            {t("home.finderTitle2")}
           </h2>
-          <p>
-            Tell us a little about your trip. Our smart finder matches your
-            preferences with the right cars in our fleet.
-          </p>
+          <p>{t("home.finderText")}</p>
           <Button asChild variant="dark">
             <Link to="/recommendations">
-              <Sparkles size={17} /> Find my car
+              <Sparkles size={17} /> {t("home.finderCta")}
             </Link>
           </Button>
-          <small>Simple preference matching. No trained AI involved.</small>
         </div>
       </section>
       <section className="section container how-section" id="how-it-works">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">From a plan to a set of keys</span>
-            <h2>Less hassle. More horizon.</h2>
+            <span className="eyebrow">{t("home.howEyebrow")}</span>
+            <h2>{t("home.howTitle")}</h2>
           </div>
         </div>
         <div className="steps">
           {[
-            [
-              CarFront,
-              "Find your drive",
-              "Explore the fleet or let our smart finder narrow it down.",
-            ],
-            [
-              CalendarCheck,
-              "Make it yours",
-              "Choose your dates and see your full price up front.",
-            ],
-            [
-              KeyRound,
-              "Enjoy the journey",
-              "Confirm your demo reservation. Your next chapter awaits.",
-            ],
+            [CarFront, t("home.step1Title"), t("home.step1Text")],
+            [CalendarCheck, t("home.step2Title"), t("home.step2Text")],
+            [KeyRound, t("home.step3Title"), t("home.step3Text")],
           ].map(([Icon, title, text], i) => {
             const I = Icon as typeof CarFront;
             return (
@@ -193,13 +193,13 @@ export default function Home() {
         <div>
           <ShieldCheck size={27} />
           <h2>
-            A day out. A month away.
+            {t("home.closingTitle1")}
             <br />
-            Make the road your own.
+            {t("home.closingTitle2")}
           </h2>
         </div>
         <Button asChild>
-          <Link to="/cars">Find your next drive</Link>
+          <Link to="/cars">{t("home.closingCta")}</Link>
         </Button>
       </section>
     </>

@@ -3,22 +3,21 @@ import type { Filters } from "../types";
 /** The URL is the single source of truth for shareable catalog state. */
 export function parseCatalogFilters(params: URLSearchParams): Filters {
   const price = Number(params.get("maxPrice") ?? 100000);
+  const category = (params.get("category") || "").toLowerCase();
   return {
     query: params.get("query") || "",
     brand: params.get("brand") || "",
-    category: params.get("category") || "",
+    category: ["economy", "comfort", "suv"].includes(category) ? category : "",
     maxPrice:
-      Number.isFinite(price) && price >= 14000 && price <= 100000
+      Number.isFinite(price) && price >= 10000 && price <= 100000
         ? price
         : 100000,
-    transmission: params.get("transmission") || "",
-    fuel: params.get("fuel") || "",
-    availability: params.get("availability") || "",
-    sort: ["price-asc", "price-desc"].includes(params.get("sort") || "")
+    sort: ["price_asc", "price_desc"].includes(params.get("sort") || "")
       ? params.get("sort")!
-      : "relevance",
+      : "price_asc",
     start: params.get("start") || undefined,
     end: params.get("end") || undefined,
+    locationId: params.get("locationId") || undefined,
   };
 }
 
@@ -31,11 +30,13 @@ export function updateCatalogParam(
   if (
     value === "" ||
     value === undefined ||
-    (key === "sort" && value === "relevance") ||
+    (key === "sort" && value === "price_asc") ||
     (key === "maxPrice" && value === 100000)
-  )
+  ) {
     next.delete(key);
-  else next.set(key, String(value));
+  } else {
+    next.set(key, String(value));
+  }
   return next;
 }
 

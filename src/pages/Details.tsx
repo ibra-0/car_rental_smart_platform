@@ -1,170 +1,356 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
-  Check,
   Users,
   Gauge,
-  Fuel,
+  Clock,
   ShieldCheck,
   ChevronLeft,
+  Star,
 } from "lucide-react";
+import type { BookingQuote, Car, Review } from "../types";
 import { useApp } from "../context/AppContext";
-import { canBook, defaultPeriod, money, validateDates } from "../utils/rental";
+import { carService } from "../services/carService";
+import { bookingService } from "../services/bookingService";
+import { reviewService } from "../services/platformService";
+import { useI18n } from "../i18n";
+import {
+  defaultPeriod,
+  formatAlmatyDateTime,
+  money,
+  validateDates,
+} from "../utils/rental";
 import {
   CarGrid,
   DateRangeSelector,
   ErrorState,
-  PriceSummary,
+  QuoteSummary,
   StatusBadge,
+  useLabelHelpers,
 } from "../components/Common";
 import { Button } from "../components/ui/Button";
+
 export default function Details() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const { cars, bookings } = useApp();
-  const car = cars.find((c) => c.id === id);
+  const { user } = useApp();
+  const { lang, t } = useI18n();
+  const { carClassLabel, transmissionLabel } = useLabelHelpers();
+
+  const carId = Number(id);
+  const [car, setCar] = useState<Car | null>(null);
+  const [related, setRelated] = useState<Car[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
   const [period, setPeriod] = useState({
     start: params.get("start") || defaultPeriod().start,
     end: params.get("end") || defaultPeriod().end,
   });
-  const [image, setImage] = useState(0);
-  if (!car) return <ErrorState />;
-  const valid = canBook(car, period, bookings);
-  const problem = validateDates(period);
+  const [quote, setQuote] = useState<BookingQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
+
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [avgRating, setAvgRating] = useState<number | null>(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const invalidId = !Number.isInteger(carId) || carId <= 0;
+
+  useEffect(() => {
+    if (invalidId) return;
+    let active = true;
+    Promise.all([
+      carService.get(carId),
+      carService.list({}, 6, 0).catch(() => ({ items: [] as Car[] })),
+      reviewService
+        .listForCar(carId)
+        .catch(() => ({ items: [] as Review[], averageRating: null, total: 0 })),
+    ])
+      .then(([foundCar, allCars, reviewData]) => {
+        if (!active) return;
+        setCar(foundCar);
+        setNotFound(false);
+        setRelated(allCars.items.filter((c) => c.id !== foundCar.id).slice(0, 3));
+        setReviews(reviewData.items);
+        setAvgRating(reviewData.averageRating);
+      })
+      .catch(() => {
+        if (active) setNotFound(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [carId, invalidId]);
+
+  const dateProblemKey = validateDates(period);
+
+  useEffect(() => {
+    if (!car || dateProblemKey) return;
+    let active = true;
+    bookingService
+      .quote(car.id, period)
+      .then((q) => {
+        if (!active) return;
+        setQuote(q);
+        setQuoteError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setQuote(null);
+        setQuoteError(err instanceof Error ? err.message : t("error.generic"));
+      })
+      .finally(() => {
+        if (active) setQuoteLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [car, period, dateProblemKey, t]);
+
+  const effectiveQuote = dateProblemKey ? null : quote;
+  const effectiveQuoteError = dateProblemKey ? t(dateProblemKey) : quoteError;
+
+  async function handleReviewSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!car || !comment.trim()) return;
+    setReviewError("");
+    setReviewNotice("");
+    setSubmittingReview(true);
+    try {
+      const created = await reviewService.create(car.id, rating, comment);
+      const next = [created, ...reviews];
+      setReviews(next);
+      setAvgRating(
+        Math.round(
+          (next.reduce((sum, r) => sum + r.rating, 0) / next.length) * 10,
+        ) / 10,
+      );
+      setComment("");
+      setRating(5);
+      setReviewNotice(t("reviews.submitted"));
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : t("error.generic"));
+    } finally {
+      setSubmittingReview(false);
+    }
+  }
+
+  if (loading && !invalidId) {
+    return (
+      <div className="container page loading" role="status">
+        {t("app.loading")}
+      </div>
+    );
+  }
+  if (invalidId || notFound || !car) return <ErrorState />;
+
+  const valid =
+    car.isActive && !dateProblemKey && !!effectiveQuote && !effectiveQuoteError;
   const query = new URLSearchParams({
-    ...period,
-    location: params.get("location") || "Almaty city centre",
+    start: period.start,
+    end: period.end,
   });
+  if (params.get("locationId")) {
+    query.set("locationId", params.get("locationId")!);
+  }
+
   return (
     <div className="container page">
       <Link className="back-link" to="/cars">
-        <ChevronLeft size={16} /> Back to the collection
+        <ChevronLeft size={16} /> {t("details.back")}
       </Link>
       <div className="detail-heading">
         <div>
           <span className="eyebrow">
-            {car.category} collection · {car.year}
+            {t("details.collectionYear", {
+              category: carClassLabel(car.carClass),
+              year: car.year,
+            })}
           </span>
           <h1>
             {car.brand} {car.model}
           </h1>
         </div>
-        <StatusBadge value={car.available ? "Available" : "Reserved"} />
+        <StatusBadge value={car.isActive ? "available" : "inactive"} />
       </div>
       <div className="detail-layout">
         <div>
           <div className="gallery-main">
             <img
-              src={car.images[image]}
-              alt={`${car.brand} ${car.model} — reference photograph ${image + 1}`}
+              src={car.imageUrl || "/images/hero.jpg"}
+              alt={`${car.brand} ${car.model}`}
             />
-            <span>Reference photo · Colour and trim may vary</span>
+            <span>{t("details.referencePhoto")}</span>
           </div>
-          {car.images.length > 1 && (
-            <div className="gallery-thumbs">
-              {car.images.map((src, i) => (
-                <button
-                  className={image === i ? "active" : ""}
-                  key={src}
-                  onClick={() => setImage(i)}
-                  aria-label={`View photograph ${i + 1}`}
-                >
-                  <img
-                    src={src}
-                    alt={`${car.brand} ${car.model}, view ${i + 1}`}
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-          <h2>A good drive, beautifully simple.</h2>
+          <h2>{t("details.aboutHeading")}</h2>
           <p className="description">{car.description}</p>
           <div className="detail-specs">
             <div>
               <Gauge />
               <span>
-                Transmission<strong>{car.transmission}</strong>
+                {t("details.transmission")}
+                <strong>{transmissionLabel(car.transmission)}</strong>
               </span>
             </div>
             <div>
               <Users />
               <span>
-                Capacity<strong>{car.passengers} passengers</strong>
+                {t("details.capacity")}
+                <strong>{t("details.passengers", { count: car.seats })}</strong>
               </span>
             </div>
             <div>
-              <Fuel />
+              <Clock />
               <span>
-                Fuel type<strong>{car.fuel}</strong>
+                {t("details.hourlyRate")}
+                <strong>{money(car.hourlyPrice)}</strong>
               </span>
             </div>
-          </div>
-          <h3>Selected vehicle configuration.</h3>
-          <div className="features-list">
-            {car.features.map((f) => (
-              <span key={f}>
-                <Check size={17} />
-                {f}
-              </span>
-            ))}
           </div>
           <div className="conditions">
             <ShieldCheck />
             <div>
-              <h3>A few things before you go</h3>
-              <p>
-                Demo eligibility: drivers aged 21+ with a valid licence and at
-                least 2 years’ experience. Return with the same fuel level.
-                Mileage allowance: 200 km/day. Final terms, deposits, and
-                insurance must be agreed with the backend team before launch.
-              </p>
+              <h3>{t("details.conditionsTitle")}</h3>
+              <p>{t("details.conditionsText")}</p>
             </div>
           </div>
+
+          <section className="reviews-section">
+            <div className="row between">
+              <h2>{t("reviews.title")}</h2>
+              {avgRating !== null && (
+                <span className="rating-pill">
+                  <Star size={16} />
+                  {t("reviews.average", {
+                    rating: avgRating.toFixed(1),
+                    count: reviews.length,
+                  })}
+                </span>
+              )}
+            </div>
+            {user ? (
+              <form className="form-card review-form" onSubmit={handleReviewSubmit}>
+                <h3>{t("reviews.writeTitle")}</h3>
+                <label>
+                  {t("reviews.ratingLabel")}
+                  <select
+                    value={rating}
+                    onChange={(e) => setRating(Number(e.target.value))}
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("reviews.commentLabel")}
+                  <textarea
+                    required
+                    minLength={3}
+                    rows={3}
+                    placeholder={t("reviews.commentPlaceholder")}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                  />
+                </label>
+                {reviewError && (
+                  <p className="error" role="alert">
+                    {reviewError}
+                  </p>
+                )}
+                {reviewNotice && (
+                  <div className="notice" role="status">
+                    {reviewNotice}
+                  </div>
+                )}
+                <Button type="submit" disabled={submittingReview}>
+                  {t("reviews.submit")}
+                </Button>
+              </form>
+            ) : (
+              <p className="muted">
+                {t("reviews.signInPrompt")}{" "}
+                <Link className="text-link" to={`/login?next=/cars/${car.id}`}>
+                  {t("nav.signIn")}
+                </Link>
+              </p>
+            )}
+            {reviews.length ? (
+              <div className="reviews-list">
+                {reviews.map((r) => (
+                  <article className="review-card" key={r.id}>
+                    <div className="row between">
+                      <strong>{r.userName}</strong>
+                      <span className="rating-pill">
+                        <Star size={14} /> {r.rating}/5
+                      </span>
+                    </div>
+                    <p>{r.comment}</p>
+                    <small>{formatAlmatyDateTime(r.createdAt, lang)}</small>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">{t("reviews.none")}</p>
+            )}
+          </section>
         </div>
         <aside className="booking-panel">
           <div className="row between">
             <div>
               <strong className="daily-price">{money(car.dailyPrice)}</strong>
-              <span> / day</span>
+              <span> {t("catalog.perDay")}</span>
             </div>
-            <span className="discount-badge">−20% monthly</span>
+            <span className="discount-badge">{t("details.monthlyBadge")}</span>
           </div>
-          <p>More time on the road. Less to think about.</p>
+          <p>{t("details.panelSubtitle")}</p>
           <DateRangeSelector period={period} onChange={setPeriod} />
-          <PriceSummary car={car} period={period} />
-          {!valid && (
-            <p className="error" role="alert">
-              {problem ||
-                "This car is unavailable for this period. Try different dates or another car."}
-            </p>
+          <QuoteSummary
+            quote={effectiveQuote}
+            loading={quoteLoading}
+            error={effectiveQuoteError}
+          />
+          {user ? (
+            <Button asChild={valid} disabled={!valid}>
+              {valid ? (
+                <Link to={`/booking/${car.id}?${query}`}>
+                  {t("details.bookThisCar")}
+                </Link>
+              ) : (
+                t("details.unavailable")
+              )}
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to={`/login?next=${encodeURIComponent(`/booking/${car.id}?${query}`)}`}>
+                {t("details.signInToBook")}
+              </Link>
+            </Button>
           )}
-          <Button asChild={valid} disabled={!valid}>
-            {valid ? (
-              <Link to={`/booking/${car.id}?${query}`}>Book this car</Link>
-            ) : (
-              "Currently unavailable"
-            )}
-          </Button>
-          <div className="panel-note">
-            <ShieldCheck size={16} /> Demo reservation. No payment required.
-          </div>
-          <small>
-            1–6 hours: daily rate ÷ 6 per started hour. Longer rentals: per
-            started 24 hours. 30+ full days: 20% off.
-          </small>
+          <small>{t("details.pricingNote")}</small>
         </aside>
       </div>
-      <section className="section">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">Keep your options open</span>
-            <h2>You might also like.</h2>
+      {related.length > 0 && (
+        <section className="section">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">{t("details.alsoLikeEyebrow")}</span>
+              <h2>{t("details.alsoLikeTitle")}</h2>
+            </div>
           </div>
-        </div>
-        <CarGrid
-          cars={cars.filter((c) => c.id !== car.id && c.available).slice(0, 3)}
-        />
-      </section>
+          <CarGrid cars={related} />
+        </section>
+      )}
     </div>
   );
 }

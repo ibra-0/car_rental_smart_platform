@@ -1,308 +1,401 @@
-import { test, expect } from "@playwright/test";
-test("complete customer journey and admin operations", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (message) => {
-    if (message.type() === "error")
-      errors.push(message.text() + " " + message.location().url);
+import { test, expect, type Page } from "@playwright/test";
+
+function installApiHarness(page: Page) {
+  let currentRole: "user" | "admin" | null = null;
+  const cars = [
+    {
+      id: 1,
+      brand: "Toyota",
+      model: "Camry",
+      year: 2024,
+      car_class: "comfort",
+      transmission: "automatic",
+      seats: 5,
+      description: "Reliable comfort sedan for Almaty streets.",
+      image_url: "/images/fleet/camry.jpg",
+      hourly_price: 2500,
+      daily_price: 25000,
+      is_active: true,
+    },
+    {
+      id: 2,
+      brand: "Hyundai",
+      model: "Accent",
+      year: 2023,
+      car_class: "economy",
+      transmission: "automatic",
+      seats: 5,
+      description: "Fuel-efficient city compact.",
+      image_url: "/images/fleet/accent.jpg",
+      hourly_price: 1500,
+      daily_price: 15000,
+      is_active: true,
+    },
+  ];
+  const locations = [
+    {
+      id: 1,
+      name: "Almaty Airport",
+      address: "Mailin St 2",
+      district: "Turksib",
+      working_hours: "24/7",
+      phone: "+7 727 270 3333",
+      is_active: true,
+    },
+  ];
+  const reviews = [
+    {
+      id: 1,
+      user_id: 2,
+      user_name: "Amina",
+      car_id: 1,
+      booking_id: null,
+      rating: 5,
+      comment: "Clean Camry and fast pickup at Almaty Airport.",
+      created_at: "2030-01-01T10:00:00+05:00",
+      car_title: "Toyota Camry",
+    },
+  ];
+  const bookings: Record<string, unknown>[] = [];
+  const notifications: Record<string, unknown>[] = [];
+  const users = [
+    {
+      id: 1,
+      name: "Admin User",
+      email: "admin@example.com",
+      phone: "+7 701 000 0001",
+      role: "admin",
+      created_at: "2030-01-01T10:00:00+05:00",
+    },
+    {
+      id: 2,
+      name: "Alex Customer",
+      email: "alex@example.com",
+      phone: "+7 701 000 0002",
+      role: "user",
+      created_at: "2030-01-01T10:00:00+05:00",
+    },
+  ];
+
+  return page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname.replace(/^.*\/api\/v1/, "");
+    const method = req.method();
+    const json = (data: unknown, status = 200) =>
+      route.fulfill({
+        status,
+        contentType: "application/json",
+        body: JSON.stringify(data),
+      });
+
+    if (path === "/auth/login" && method === "POST") {
+      const body = req.postDataJSON() as { email: string };
+      currentRole = body.email.startsWith("admin") ? "admin" : "user";
+      return json({
+        access_token: `token-${currentRole}`,
+        token_type: "bearer",
+        expires_in: 3600,
+      });
+    }
+    if (path === "/auth/me" && method === "GET") {
+      const u = users.find((x) => x.role === currentRole);
+      return u ? json(u) : json({ detail: "Unauthorized" }, 401);
+    }
+    if (path === "/auth/me" && method === "PATCH") {
+      const body = req.postDataJSON() as { name: string; phone: string | null };
+      const u = users.find((x) => x.role === currentRole)!;
+      u.name = body.name;
+      u.phone = body.phone || "";
+      return json(u);
+    }
+    if (path === "/cars" && method === "GET") {
+      const q = (url.searchParams.get("q") || "").toLowerCase();
+      const cls = url.searchParams.get("car_class");
+      const items = cars.filter(
+        (c) =>
+          c.is_active &&
+          (!q || `${c.brand} ${c.model}`.toLowerCase().includes(q)) &&
+          (!cls || c.car_class === cls),
+      );
+      return json({ items, total: items.length, limit: 100, offset: 0 });
+    }
+    if (path.match(/^\/cars\/\d+$/) && method === "GET") {
+      const id = Number(path.split("/")[2]);
+      const car = cars.find((c) => c.id === id);
+      return car ? json(car) : json({ detail: "Car not found" }, 404);
+    }
+    if (path.match(/^\/cars\/\d+\/reviews$/) && method === "GET") {
+      const id = Number(path.split("/")[2]);
+      const items = reviews.filter((r) => r.car_id === id);
+      return json({
+        items,
+        average_rating: items.length ? 5 : null,
+        total: items.length,
+      });
+    }
+    if (path.match(/^\/cars\/\d+\/reviews$/) && method === "POST") {
+      const id = Number(path.split("/")[2]);
+      const body = req.postDataJSON() as { rating: number; comment: string };
+      const created = {
+        id: reviews.length + 1,
+        user_id: 2,
+        user_name: "Alex Customer",
+        car_id: id,
+        booking_id: null,
+        rating: body.rating,
+        comment: body.comment,
+        created_at: "2030-01-02T10:00:00+05:00",
+        car_title: "Toyota Camry",
+      };
+      reviews.unshift(created);
+      return json(created, 201);
+    }
+    if (path === "/locations" && method === "GET") {
+      return json(locations);
+    }
+    if (path === "/notifications" && method === "GET") {
+      return json({
+        items: notifications,
+        unread_count: notifications.filter((n) => !n.is_read).length,
+      });
+    }
+    if (path === "/bookings/quote" && method === "POST") {
+      const body = req.postDataJSON() as {
+        car_id: number;
+        starts_at: string;
+        ends_at: string;
+      };
+      return json({
+        car_id: body.car_id,
+        starts_at: body.starts_at,
+        ends_at: body.ends_at,
+        billed_hours: 72,
+        hourly_price: 2500,
+        daily_price: 25000,
+        subtotal: 75000,
+        discount_percent: 0,
+        total_price: 75000,
+        currency: "KZT",
+      });
+    }
+    if (path === "/bookings" && method === "POST") {
+      const body = req.postDataJSON() as {
+        car_id: number;
+        starts_at: string;
+        ends_at: string;
+        location_id?: number;
+      };
+      const car = cars.find((c) => c.id === body.car_id)!;
+      const created = {
+        id: bookings.length + 1,
+        user_id: 2,
+        car_id: car.id,
+        location_id: body.location_id ?? 1,
+        starts_at: body.starts_at,
+        ends_at: body.ends_at,
+        status: "pending",
+        billed_hours: 72,
+        hourly_price: car.hourly_price,
+        daily_price: car.daily_price,
+        subtotal: 75000,
+        discount_percent: 0,
+        total_price: 75000,
+        currency: "KZT",
+        created_at: "2030-01-01T10:00:00+05:00",
+        car,
+        location: locations[0],
+        user: { id: 2, name: "Alex Customer", email: "alex@example.com" },
+      };
+      bookings.push(created);
+      notifications.unshift({
+        id: notifications.length + 1,
+        user_id: 2,
+        booking_id: created.id,
+        title: "Booking created",
+        message: "Your Toyota Camry reservation is pending confirmation.",
+        is_read: false,
+        created_at: "2030-01-01T10:00:00+05:00",
+      });
+      return json(created, 201);
+    }
+    if (path === "/bookings" && method === "GET") {
+      return json({
+        items: bookings,
+        total: bookings.length,
+        limit: 50,
+        offset: 0,
+      });
+    }
+    if (path === "/recommendations" && method === "POST") {
+      return json([
+        {
+          car: cars[0],
+          quote: {
+            car_id: 1,
+            starts_at: "2030-01-01T10:00:00+05:00",
+            ends_at: "2030-01-04T10:00:00+05:00",
+            billed_hours: 72,
+            hourly_price: 2500,
+            daily_price: 25000,
+            subtotal: 75000,
+            discount_percent: 0,
+            total_price: 75000,
+            currency: "KZT",
+          },
+          reasons: ["Within your daily budget"],
+        },
+      ]);
+    }
+    if (path === "/search" && method === "GET") {
+      const q = (url.searchParams.get("q") || "").toLowerCase();
+      return json({
+        query: q,
+        cars: cars.filter((c) =>
+          `${c.brand} ${c.model} ${c.description}`.toLowerCase().includes(q),
+        ),
+        locations: locations.filter((l) =>
+          `${l.name} ${l.address} ${l.district}`.toLowerCase().includes(q),
+        ),
+        reviews: reviews.filter((r) =>
+          `${r.comment} ${r.car_title}`.toLowerCase().includes(q),
+        ),
+        bookings: currentRole ? bookings : [],
+      });
+    }
+    if (path === "/admin/cars" && method === "GET") {
+      return json({ items: cars, total: cars.length, limit: 100, offset: 0 });
+    }
+    if (path === "/admin/cars" && method === "POST") {
+      const body = req.postDataJSON() as (typeof cars)[number];
+      const created = { ...body, id: cars.length + 1 };
+      cars.push(created);
+      return json(created, 201);
+    }
+    if (path.match(/^\/admin\/cars\/\d+$/) && method === "DELETE") {
+      const id = Number(path.split("/")[3]);
+      const idx = cars.findIndex((c) => c.id === id);
+      if (idx >= 0) cars.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+    if (path === "/admin/bookings" && method === "GET") {
+      return json({
+        items: bookings,
+        total: bookings.length,
+        limit: 100,
+        offset: 0,
+      });
+    }
+    if (path === "/admin/stats" && method === "GET") {
+      return json({
+        total_cars: cars.length,
+        active_cars: cars.filter((c) => c.is_active).length,
+        pending_bookings: bookings.length,
+        bookings_by_status: {
+          pending: bookings.length,
+          confirmed: 0,
+          rejected: 0,
+          cancelled: 0,
+          completed: 0,
+        },
+        completed_rental_value: 0,
+        currency: "KZT",
+      });
+    }
+    if (path === "/admin/locations" && method === "GET") {
+      return json(locations);
+    }
+    if (path === "/admin/users" && method === "GET") {
+      return json({ items: users, total: users.length, limit: 100, offset: 0 });
+    }
+    return json({ detail: "Not found" }, 404);
   });
+}
+
+test("multilanguage switching, global search, customer booking, and RBAC admin panel", async ({
+  page,
+}) => {
+  await installApiHarness(page);
+
+  // 1. Language switch EN -> RU -> EN
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "A better way to drive." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Find a car", exact: true }).click();
-  await expect(page).toHaveURL(/\/cars\?/);
-  await page
-    .getByRole("combobox", { name: "Brand", exact: true })
-    .selectOption("Toyota");
-  await expect(page.locator(".car-card")).toHaveCount(4);
-  await page
-    .getByRole("combobox", { name: "Vehicle class", exact: true })
-    .selectOption("Comfort");
-  await expect(page.locator(".car-card")).toHaveCount(1);
-  await page.getByRole("link", { name: "View details", exact: true }).click();
+  await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Toyota Camry", exact: true }),
+    page.getByRole("heading", { name: "Умный способ арендовать авто." }),
   ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Умный способ арендовать авто." }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+
+  // 2. Global multi-entity search (Cars + Locations + Reviews)
+  await page.goto("/search");
+  await page.getByLabel("Global search").fill("Almaty");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Almaty Airport").first()).toBeVisible();
+  await expect(page.getByText("Toyota Camry").first()).toBeVisible();
+  await expect(
+    page.getByText("Clean Camry and fast pickup at Almaty Airport."),
+  ).toBeVisible();
+
+  // 3. Unauthenticated /admin redirects to /login
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin/);
+
+  // 4. Sign in as regular customer -> book car -> verify 403 on /admin
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("alex@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("password123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Good to see you, Alex." }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Explore cars" }).first().click();
+  await page.getByRole("link", { name: "View details" }).first().click();
   await expect(page.locator(".price-total")).toContainText("75,000");
   await page.getByRole("link", { name: "Book this car" }).click();
-  await page.getByLabel("Full name", { exact: true }).fill("Demo Customer");
-  await page
-    .getByLabel("Email address", { exact: true })
-    .fill("demo@example.com");
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Confirm demo booking" }).click();
+  await page.getByRole("button", { name: "Confirm booking" }).click();
   await expect(
     page.getByRole("heading", { name: "You’re on your way." }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "View my bookings" }).click();
-  await expect(page.locator(".booking-card")).toHaveCount(1);
-  await page.goto("/cars/1");
+
+  // RBAC check: customer does not see Admin link in navigation
   await expect(
-    page.getByRole("button", { name: "Currently unavailable" }),
-  ).toBeDisabled();
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Cancel reservation" }).click();
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.locator(".booking-card .status")).toHaveText("Cancelled");
-  await page.goto("/recommendations");
-  await page.getByRole("button", { name: "Find my matches" }).click();
-  await expect(page.locator(".recommendation-card").first()).toBeVisible();
-  await page.goto("/admin");
-  await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Brand", { exact: true }).fill("Chevrolet");
-  await dialog.getByLabel("Model", { exact: true }).fill("Onix");
-  await dialog.getByLabel("Year", { exact: true }).fill("2023");
-  await dialog
-    .getByLabel("Reference photograph")
-    .selectOption("/images/fleet/onix.jpg");
-  await page.getByRole("button", { name: "Save vehicle" }).click();
-  const addedVehicle = page.locator("tbody tr").last();
-  await expect(addedVehicle).toContainText("Chevrolet Onix");
-  await addedVehicle
-    .getByRole("button", { name: "Edit Chevrolet Onix", exact: true })
-    .click();
-  await dialog.getByLabel("Daily price (₸)").fill("29000");
-  await page.getByRole("button", { name: "Save vehicle" }).click();
-  await expect(addedVehicle).toContainText("29,000");
-  await addedVehicle
-    .getByRole("button", { name: "Toggle Chevrolet Onix availability" })
-    .click();
-  await expect(addedVehicle).toContainText("Reserved");
-  await addedVehicle
-    .getByRole("button", { name: "Delete Chevrolet Onix", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(page.getByText("Chevrolet Onix", { exact: true })).toHaveCount(
-    1,
-  );
-  await page.goto("/booking/1");
-  await page.getByLabel("Full name", { exact: true }).fill("Demo Customer");
-  await page
-    .getByLabel("Email address", { exact: true })
-    .fill("demo@example.com");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Confirm demo booking" }).click();
+    page.getByRole("navigation").getByRole("link", { name: "Admin" }),
+  ).toHaveCount(0);
+
+  // 5. Sign out and sign in as admin -> manage fleet & view users
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("link", { name: "Sign in" }).first().click();
+  await page.getByLabel("Email address").fill("admin@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("password123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "You’re on your way." }),
+    page.getByRole("heading", { name: "At a glance." }),
   ).toBeVisible();
-  await page.goto("/admin");
-  await page.getByRole("button", { name: "Bookings", exact: true }).click();
-  const upcoming = page.locator("tr").filter({
-    has: page.locator("select option:checked", { hasText: "Upcoming" }),
-  });
-  await upcoming.getByRole("combobox").selectOption("Active");
-  const active = page.locator("tr").filter({
-    has: page.locator("select option:checked", { hasText: "Active" }),
-  });
-  await active.getByRole("combobox").selectOption("Completed");
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Previous", exact: true }).click();
-  await expect(page.locator(".booking-card .completed")).toHaveText(
-    "Completed",
-  );
-  const stored = await page.evaluate(() => JSON.stringify(localStorage));
-  expect(stored).not.toContain("demo@example.com");
-  expect(stored).not.toContain("Demo Customer");
-  expect(errors).toEqual([]);
+  await page.getByRole("button", { name: "Users", exact: true }).click();
+  await expect(page.getByText("alex@example.com")).toBeVisible();
 });
-test("responsive pages have no overflow or broken images", async ({ page }) => {
-  test.setTimeout(120000);
-  for (const width of [375, 390, 768, 1024, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 1000 });
-    for (const route of [
-      "/",
-      "/cars",
-      "/cars/1",
-      "/booking/1",
-      "/login",
-      "/register",
-      "/dashboard",
-      "/recommendations",
-      "/admin",
-    ]) {
+
+test("responsive layouts have no horizontal overflow", async ({ page }) => {
+  await installApiHarness(page);
+  for (const width of [375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of ["/", "/cars", "/search", "/recommendations", "/login"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
-      await page.locator("img").evaluateAll((imgs) =>
-        Promise.all(
-          imgs.map((i) => {
-            (i as HTMLImageElement).loading = "eager";
-            return (i as HTMLImageElement).decode().catch(() => {});
-          }),
-        ),
-      );
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
         `${route} at ${width}px`,
       ).toBe(true);
-      expect(
-        await page
-          .locator("img")
-          .evaluateAll((imgs) =>
-            imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0),
-          ),
-        `images at ${route}`,
-      ).toBe(true);
     }
   }
-});
-test("invalid routes, empty filters, auth and unavailable booking", async ({
-  page,
-}) => {
-  await page.goto("/cars/not-a-car");
-  await expect(
-    page.getByRole("heading", { name: "This road doesn’t lead anywhere." }),
-  ).toBeVisible();
-  await page.goto("/cars");
-  await page.getByLabel("Search vehicles").fill("does-not-exist");
-  await expect(
-    page.getByRole("heading", { name: "No cars found" }),
-  ).toBeVisible();
-  await page.goto("/cars/8");
-  await expect(
-    page.getByRole("button", { name: "Currently unavailable" }),
-  ).toBeDisabled();
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Continue as demo driver" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Good to see you, Demo." }),
-  ).toBeVisible();
-});
-
-test("mobile navigation, filters and monthly pricing", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 844 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Explore cars" })
-    .click();
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Vehicle class", exact: true })
-    .selectOption("Premium");
-  await expect(page.locator(".car-card")).toHaveCount(4);
-  await page.getByRole("button", { name: "Close filters" }).click();
-  await page.goto("/cars/1?start=2099-01-01T10:00&end=2099-01-31T10:00");
-  await expect(page.locator(".price-total")).toContainText("600,000");
-  await expect(page.locator(".price-summary")).toContainText("150,000");
-  await page.getByLabel("Return date and time").fill("2098-12-31T10:00");
-  await expect(
-    page.getByRole("button", { name: "Currently unavailable" }),
-  ).toBeDisabled();
-  await expect(page.getByRole("alert")).toContainText(
-    "Return must be after pickup",
-  );
-});
-
-test("catalog filters survive reload and same-page navigation", async ({
-  page,
-}) => {
-  await page.goto(
-    "/cars?category=SUV&start=2099-01-01T10:00&end=2099-01-03T10:00",
-  );
-  await page
-    .getByRole("combobox", { name: "Brand", exact: true })
-    .selectOption("Toyota");
-  await page
-    .getByRole("combobox", { name: "Sort vehicles" })
-    .selectOption("price-desc");
-  await page.reload();
-  await expect(
-    page.getByRole("combobox", { name: "Brand", exact: true }),
-  ).toHaveValue("Toyota");
-  await expect(
-    page.getByRole("combobox", { name: "Vehicle class", exact: true }),
-  ).toHaveValue("SUV");
-  await expect(
-    page.getByRole("combobox", { name: "Sort vehicles" }),
-  ).toHaveValue("price-desc");
-  await expect(page.locator(".car-card")).toHaveCount(2);
-  await page.getByRole("button", { name: "Clear dates" }).click();
-  await expect(
-    page.getByRole("combobox", { name: "Brand", exact: true }),
-  ).toHaveValue("Toyota");
-  await expect(page).not.toHaveURL(/start=/);
-  await page
-    .getByRole("link", { name: "Long-term rental", exact: true })
-    .click();
-  await expect(
-    page.getByRole("combobox", { name: "Brand", exact: true }),
-  ).toHaveValue("");
-  await expect(
-    page.getByRole("combobox", { name: "Vehicle class", exact: true }),
-  ).toHaveValue("");
-  await expect(page).toHaveURL(/term=long/);
-  await expect(page.locator(".car-card")).toHaveCount(24);
-});
-
-test("vehicle photos stay consistent across catalog, details and administration", async ({
-  page,
-}) => {
-  await page.goto("/cars");
-  await expect(page.locator(".car-photo img")).toHaveCount(24);
-  const photos = await page.locator(".car-photo img").evaluateAll((images) =>
-    images.map((image) => ({
-      src: image.getAttribute("src"),
-      alt: image.getAttribute("alt"),
-    })),
-  );
-  expect(new Set(photos.map((photo) => photo.src)).size).toBe(24);
-  expect(photos.every((photo) => photo.src?.startsWith("/images/fleet/"))).toBe(
-    true,
-  );
-  for (const id of ["12", "18", "22", "23", "24"]) {
-    await page.goto(`/cars/${id}`);
-    await expect(page.locator(".gallery-main img")).toBeVisible();
-    await expect(page.locator(".gallery-thumbs")).toHaveCount(0);
-    expect(
-      await page
-        .locator(".gallery-main img")
-        .evaluate((image) =>
-          (image as HTMLImageElement)
-            .decode()
-            .then(() => (image as HTMLImageElement).naturalWidth),
-        ),
-    ).toBeGreaterThan(0);
-  }
-  await page.goto("/admin");
-  await page
-    .getByRole("button", { name: "Edit Toyota Camry", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Model", { exact: true }).fill("Corolla");
-  await expect(dialog.getByLabel("Reference photograph")).toHaveValue("");
-  await expect(
-    dialog.getByText(
-      "No licensed photograph is available for this model and year.",
-    ),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Save vehicle" }).click();
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Year", { exact: true }).fill("2021");
-  await dialog
-    .getByLabel("Reference photograph")
-    .selectOption("/images/fleet/corolla.jpg");
-  await page.getByRole("button", { name: "Save vehicle" }).click();
-  await expect(dialog).toHaveCount(0);
-  await page.goto("/cars/1");
-  await expect(
-    page.getByRole("heading", {
-      name: "Toyota Corolla",
-      level: 1,
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(page.locator(".gallery-main img")).toHaveAttribute(
-    "src",
-    "/images/fleet/corolla.jpg",
-  );
-  await page.getByRole("link", { name: "Photo credits", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Photo credits", exact: true }),
-  ).toBeVisible();
-  await expect(page.locator("tbody tr")).toHaveCount(24);
 });

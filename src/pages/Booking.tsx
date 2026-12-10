@@ -1,136 +1,201 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { CheckCircle2, LockKeyhole } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import type { Booking, BookingQuote, Car } from "../types";
 import { useApp } from "../context/AppContext";
+import { carService } from "../services/carService";
+import { bookingService } from "../services/bookingService";
+import { useI18n } from "../i18n";
 import {
   defaultPeriod,
-  validateCustomer,
+  formatAlmatyDateTime,
+  money,
   validateDates,
-  canBook,
 } from "../utils/rental";
 import {
   DateRangeSelector,
   ErrorState,
   PageHeading,
-  PriceSummary,
+  QuoteSummary,
+  useLabelHelpers,
 } from "../components/Common";
 import { Button } from "../components/ui/Button";
-export default function Booking() {
-  const { carId } = useParams();
+
+export default function BookingPage() {
+  const { carId: rawId } = useParams();
   const [params] = useSearchParams();
-  const { cars, bookings, user, createBooking } = useApp();
-  const car = cars.find((c) => c.id === carId);
+  const { locations, refreshUnreadCount } = useApp();
+  const { lang, t } = useI18n();
+  const { transmissionLabel } = useLabelHelpers();
+
+  const carId = Number(rawId);
+  const [car, setCar] = useState<Car | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
   const [period, setPeriod] = useState({
     start: params.get("start") || defaultPeriod().start,
     end: params.get("end") || defaultPeriod().end,
   });
-  const [name, setName] = useState(user?.name || "");
-  const [email, setEmail] = useState(user?.email || "");
-  const [location, setLocation] = useState(
-    params.get("location") || "Almaty city centre",
-  );
+  const [locationId, setLocationId] = useState(params.get("locationId") || "");
   const [accepted, setAccepted] = useState(false);
+  const [quote, setQuote] = useState<BookingQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
   const [error, setError] = useState("");
-  const [confirmed, setConfirmed] = useState("");
-  if (!car) return <ErrorState />;
-  if (confirmed)
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmed, setConfirmed] = useState<Booking | null>(null);
+
+  const invalidId = !Number.isInteger(carId) || carId <= 0;
+  const effectiveLocationId =
+    locationId || (locations[0] ? String(locations[0].id) : "");
+
+  useEffect(() => {
+    if (invalidId) return;
+    let active = true;
+    carService
+      .get(carId)
+      .then((c) => {
+        if (active) setCar(c);
+      })
+      .catch(() => {
+        if (active) setNotFound(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [carId, invalidId]);
+
+  const dateProblemKey = validateDates(period);
+
+  useEffect(() => {
+    if (!car || dateProblemKey) return;
+    let active = true;
+    bookingService
+      .quote(car.id, period)
+      .then((q) => {
+        if (!active) return;
+        setQuote(q);
+        setQuoteError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setQuote(null);
+        setQuoteError(err instanceof Error ? err.message : t("error.generic"));
+      })
+      .finally(() => {
+        if (active) setQuoteLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [car, period, dateProblemKey, t]);
+
+  const effectiveQuote = dateProblemKey ? null : quote;
+  const effectiveQuoteError = dateProblemKey ? t(dateProblemKey) : quoteError;
+
+  if (loading && !invalidId) {
+    return (
+      <div className="container page loading" role="status">
+        {t("app.loading")}
+      </div>
+    );
+  }
+  if (invalidId || notFound || !car) return <ErrorState />;
+
+  if (confirmed) {
     return (
       <div className="container page confirmation">
         <CheckCircle2 size={56} />
-        <span className="eyebrow">Your next chapter is booked</span>
-        <h1>You’re on your way.</h1>
+        <span className="eyebrow">{t("booking.confirmedEyebrow")}</span>
+        <h1>{t("booking.confirmedTitle")}</h1>
         <p>
-          Your demo reservation for the {car.brand} {car.model} is confirmed.
-          <br />
-          No real booking or payment has been made.
+          {t("booking.confirmedText", { car: `${car.brand} ${car.model}` })}
         </p>
         <div className="notice">
-          Reservation {confirmed.slice(0, 8).toUpperCase()} ·{" "}
-          {period.start.replace("T", " ")} to {period.end.replace("T", " ")}
+          {t("booking.reservationId", { id: confirmed.id })} ·{" "}
+          {formatAlmatyDateTime(confirmed.startsAt, lang)} —{" "}
+          {formatAlmatyDateTime(confirmed.endsAt, lang)} ·{" "}
+          <strong>{money(confirmed.totalPrice)}</strong>
         </div>
         <Button asChild>
-          <Link to="/dashboard">View my bookings</Link>
+          <Link to="/dashboard">{t("booking.viewMyBookings")}</Link>
         </Button>
       </div>
     );
+  }
+
+  const selectedLocation = locations.find(
+    (l) => String(l.id) === effectiveLocationId,
+  );
+
   return (
     <div className="container page">
       <PageHeading
-        eyebrow="One step closer"
-        title="Make the journey yours."
-        text="A few details, and you’re ready for your next drive."
+        eyebrow={t("booking.eyebrow")}
+        title={t("booking.title")}
+        text={t("booking.text")}
       />
-      <div className="notice">
-        <LockKeyhole size={18} /> Demonstration booking only. Use fictional
-        details. Personal information stays in memory and is never saved.
-      </div>
       <div className="checkout-layout">
         <form
           className="form-card"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const problem =
-              validateCustomer(name, email) ||
-              validateDates(period) ||
-              (!accepted
-                ? "Accept the demonstration rental terms to continue."
-                : "") ||
-              (!canBook(car, period, bookings)
-                ? "This vehicle is unavailable for these dates."
-                : "");
-            setError(problem);
-            if (!problem)
-              try {
-                setConfirmed(createBooking(car, period, location).id);
-              } catch (e) {
-                setError((e as Error).message);
-              }
+            if (dateProblemKey) {
+              setError(t(dateProblemKey));
+              return;
+            }
+            if (!accepted) {
+              setError(t("error.acceptTerms"));
+              return;
+            }
+            setError("");
+            setSubmitting(true);
+            try {
+              const created = await bookingService.create(
+                car.id,
+                period,
+                effectiveLocationId ? Number(effectiveLocationId) : undefined,
+              );
+              setConfirmed(created);
+              void refreshUnreadCount();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : t("error.generic"));
+            } finally {
+              setSubmitting(false);
+            }
           }}
         >
-          <h2>Your details</h2>
-          <div className="form-grid">
-            <label>
-              Full name
-              <input
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Alex Driver"
-                required
-                minLength={2}
-              />
-            </label>
-            <label>
-              Email address
-              <input
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="alex@example.com"
-                required
-              />
-            </label>
-          </div>
-          <h2>Your rental period</h2>
+          <h2>{t("booking.periodTitle")}</h2>
           <DateRangeSelector period={period} onChange={setPeriod} />
-          <div className="form-grid">
-            <label>
-              Pickup location
-              <select
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              >
-                <option>Almaty city centre</option>
-                <option>Almaty airport</option>
-              </select>
-            </label>
-            <label>
-              Return location
-              <input value={location} readOnly />
-              <small>Demo rentals return to the pickup location.</small>
-            </label>
-          </div>
+          {locations.length > 0 && (
+            <div className="form-grid">
+              <label>
+                {t("booking.pickupLocation")}
+                <select
+                  value={effectiveLocationId}
+                  onChange={(e) => setLocationId(e.target.value)}
+                >
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={String(loc.id)}>
+                      {loc.name} ({loc.district})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("booking.returnLocation")}
+                <input
+                  value={selectedLocation?.name || t("app.locationLabel")}
+                  readOnly
+                />
+                <small>{t("booking.returnSameNote")}</small>
+              </label>
+            </div>
+          )}
           <label className="checkbox-label">
             <input
               type="checkbox"
@@ -138,33 +203,36 @@ export default function Booking() {
               onChange={(e) => setAccepted(e.target.checked)}
               required
             />
-            <span>
-              I agree to the demonstration rental terms: 21+ driver, valid
-              licence, same-fuel return, and 200 km/day allowance. I understand
-              this creates no real reservation.
-            </span>
+            <span>{t("booking.termsAgree")}</span>
           </label>
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <Button type="submit">Confirm demo booking</Button>
+          <Button type="submit" disabled={submitting || !!effectiveQuoteError}>
+            {submitting ? t("booking.submitting") : t("booking.confirmCta")}
+          </Button>
         </form>
         <aside className="summary-card">
           <img
-            src={car.images[0]}
-            alt={`${car.brand} ${car.model}, illustrative image`}
+            src={car.imageUrl || "/images/hero.jpg"}
+            alt={`${car.brand} ${car.model}`}
           />
           <div>
-            <span className="eyebrow">Your chosen drive</span>
+            <span className="eyebrow">{t("booking.chosenDrive")}</span>
             <h2>
               {car.brand} {car.model}
             </h2>
             <p>
-              {car.year} · {car.transmission} · {car.passengers} seats
+              {car.year} · {transmissionLabel(car.transmission)} ·{" "}
+              {t("catalog.seats", { count: car.seats })}
             </p>
-            <PriceSummary car={car} period={period} />
+            <QuoteSummary
+              quote={effectiveQuote}
+              loading={quoteLoading}
+              error={effectiveQuoteError}
+            />
           </div>
         </aside>
       </div>

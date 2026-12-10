@@ -1,60 +1,175 @@
-export type Category = "Economy" | "Comfort" | "SUV" | "Premium";
+export type Role = "user" | "admin";
+export type CarClass = "economy" | "comfort" | "suv";
+export type Transmission = "automatic" | "manual";
+export type BookingStatus =
+  | "pending"
+  | "confirmed"
+  | "rejected"
+  | "cancelled"
+  | "completed";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  role: Role;
+  createdAt: string;
+}
+
 export interface Car {
-  id: string;
+  id: number;
   brand: string;
   model: string;
   year: number;
-  category: Category;
+  carClass: CarClass;
+  transmission: Transmission;
+  seats: number;
   description: string;
-  transmission: "Automatic" | "Manual";
-  fuel: "Petrol" | "Diesel" | "Hybrid";
-  passengers: number;
+  imageUrl: string;
+  hourlyPrice: number;
   dailyPrice: number;
-  monthlyDiscount: number;
-  images: string[];
-  available: boolean;
-  features: string[];
+  isActive: boolean;
 }
-export interface User {
-  id: string;
+
+export interface CarInput {
+  brand: string;
+  model: string;
+  year: number;
+  carClass: CarClass;
+  transmission: Transmission;
+  seats: number;
+  description: string;
+  imageUrl: string;
+  hourlyPrice: number;
+  dailyPrice: number;
+  isActive: boolean;
+}
+
+export interface LocationItem {
+  id: number;
   name: string;
-  email: string;
+  address: string;
+  district: string;
+  workingHours: string;
+  phone: string;
+  isActive: boolean;
 }
+
+export interface LocationInput {
+  name: string;
+  address: string;
+  district: string;
+  workingHours: string;
+  phone: string;
+  isActive: boolean;
+}
+
 export interface RentalPeriod {
   start: string;
   end: string;
 }
-export type BookingStatus = "Upcoming" | "Active" | "Completed" | "Cancelled";
-export interface Booking extends RentalPeriod {
-  id: string;
-  carId: string;
-  total: number;
+
+export interface BookingQuote {
+  carId: number;
+  startsAt: string;
+  endsAt: string;
+  billedHours: number;
+  hourlyPrice: number;
+  dailyPrice: number;
+  subtotal: number;
+  discountPercent: number;
+  totalPrice: number;
+  currency: string;
+}
+
+export interface Booking {
+  id: number;
+  userId: number;
+  carId: number;
+  locationId?: number | null;
+  startsAt: string;
+  endsAt: string;
   status: BookingStatus;
-  location: string;
+  billedHours: number;
+  hourlyPrice: number;
+  dailyPrice: number;
+  subtotal: number;
+  discountPercent: number;
+  totalPrice: number;
+  currency: string;
+  createdAt: string;
+  car: Car;
+  location?: LocationItem | null;
+  user?: Pick<User, "id" | "name" | "email">;
 }
+
 export interface RecommendationRequest {
-  budget: number;
-  budgetType: "daily" | "total";
-  days: number;
-  passengers: number;
-  category: string;
-  transmission: string;
-  purpose: string;
+  startsAt: string;
+  endsAt: string;
+  dailyBudget: number;
+  preferredClass: CarClass | "";
 }
+
 export interface RecommendationResult {
   car: Car;
-  score: number;
+  quote: BookingQuote;
   reasons: string[];
 }
+
+export interface Review {
+  id: number;
+  userId: number;
+  userName: string;
+  carId: number;
+  bookingId?: number | null;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  carTitle?: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  userId: number;
+  bookingId?: number | null;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface GlobalSearchResult {
+  query: string;
+  cars: Car[];
+  locations: LocationItem[];
+  reviews: Review[];
+  bookings: Booking[];
+}
+
+export interface AdminStats {
+  totalCars: number;
+  activeCars: number;
+  pendingBookings: number;
+  bookingsByStatus: Record<BookingStatus, number>;
+  completedRentalValue: number;
+  currency: string;
+}
+
+export interface PageResult<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface Filters {
   query: string;
   brand: string;
   category: string;
   maxPrice: number;
-  transmission: string;
-  fuel: string;
-  availability: string;
   sort: string;
   start?: string;
   end?: string;
+  locationId?: string;
 }

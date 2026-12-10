@@ -2,29 +2,57 @@ import { Link } from "react-router-dom";
 import {
   Gauge,
   Users,
-  Fuel,
+  Clock,
   CalendarDays,
   CheckCircle2,
   SearchX,
 } from "lucide-react";
-import type { Car, RentalPeriod } from "../types";
-import { money, priceRental, localDate } from "../utils/rental";
+import type {
+  BookingQuote,
+  BookingStatus,
+  Car,
+  CarClass,
+  RentalPeriod,
+  Transmission,
+} from "../types";
+import { useI18n, type TranslationKey } from "../i18n";
+import { money, localDate } from "../utils/rental";
 import { Button } from "./ui/Button";
-export function StatusBadge({ value }: { value: string }) {
-  return <span className={`status ${value.toLowerCase()}`}>{value}</span>;
+
+export function useLabelHelpers() {
+  const { t } = useI18n();
+  return {
+    carClassLabel: (c: CarClass) => t(`class.${c}` as TranslationKey),
+    transmissionLabel: (tr: Transmission) =>
+      t(`transmission.${tr}` as TranslationKey),
+    statusLabel: (s: BookingStatus | "available" | "inactive") =>
+      t(`status.${s}` as TranslationKey),
+  };
 }
+
+export function StatusBadge({
+  value,
+}: {
+  value: BookingStatus | "available" | "inactive";
+}) {
+  const { statusLabel } = useLabelHelpers();
+  return <span className={`status ${value}`}>{statusLabel(value)}</span>;
+}
+
 export function CarCard({ car, query = "" }: { car: Car; query?: string }) {
+  const { t } = useI18n();
+  const { carClassLabel, transmissionLabel } = useLabelHelpers();
   return (
     <article className="car-card">
       <Link to={`/cars/${car.id}${query}`} className="car-photo">
         <img
-          src={car.images[0]}
-          alt={`${car.brand} ${car.model} — reference photograph`}
+          src={car.imageUrl || "/images/hero.jpg"}
+          alt={`${car.brand} ${car.model}`}
           loading="lazy"
         />
-        <span className="car-category">{car.category}</span>
-        {!car.available && (
-          <span className="unavailable-tag">Currently reserved</span>
+        <span className="car-category">{carClassLabel(car.carClass)}</span>
+        {!car.isActive && (
+          <span className="unavailable-tag">{t("status.inactive")}</span>
         )}
       </Link>
       <div className="car-info">
@@ -37,30 +65,31 @@ export function CarCard({ car, query = "" }: { car: Car; query?: string }) {
         <div className="car-specs">
           <span>
             <Gauge size={15} />
-            {car.transmission}
+            {transmissionLabel(car.transmission)}
           </span>
           <span>
             <Users size={15} />
-            {car.passengers} seats
+            {t("catalog.seats", { count: car.seats })}
           </span>
           <span>
-            <Fuel size={15} />
-            {car.fuel}
+            <Clock size={15} />
+            {money(car.hourlyPrice)} {t("catalog.perHour")}
           </span>
         </div>
         <div className="car-bottom">
           <div>
             <strong>{money(car.dailyPrice)}</strong>
-            <span> / day</span>
+            <span> {t("catalog.perDay")}</span>
           </div>
           <Link className="text-link" to={`/cars/${car.id}${query}`}>
-            View details
+            {t("catalog.viewDetails")}
           </Link>
         </div>
       </div>
     </article>
   );
 }
+
 export function CarGrid({ cars, query = "" }: { cars: Car[]; query?: string }) {
   return (
     <div className="car-grid">
@@ -70,38 +99,43 @@ export function CarGrid({ cars, query = "" }: { cars: Car[]; query?: string }) {
     </div>
   );
 }
+
 export function EmptyState({
-  title = "No cars found",
-  text = "Try adjusting your filters to see more possibilities.",
+  title,
+  text,
   children,
 }: {
   title?: string;
   text?: string;
   children?: React.ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="empty-state">
       <SearchX size={36} />
-      <h2>{title}</h2>
-      <p>{text}</p>
+      <h2>{title ?? t("error.emptyTitle")}</h2>
+      <p>{text ?? t("error.emptyText")}</p>
       {children}
     </div>
   );
 }
+
 export function ErrorState() {
+  const { t } = useI18n();
   return (
     <div className="container page">
       <EmptyState
-        title="This road doesn’t lead anywhere."
-        text="We couldn’t find that vehicle or page. Explore the fleet to find your next drive."
+        title={t("error.notFoundTitle")}
+        text={t("error.notFoundText")}
       >
         <Button asChild>
-          <Link to="/cars">Explore cars</Link>
+          <Link to="/cars">{t("nav.cars")}</Link>
         </Button>
       </EmptyState>
     </div>
   );
 }
+
 export function DateRangeSelector({
   period,
   onChange,
@@ -109,12 +143,13 @@ export function DateRangeSelector({
   period: RentalPeriod;
   onChange: (p: RentalPeriod) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="date-fields">
       <label>
-        Pickup date & time
+        {t("booking.pickupDateTime")}
         <input
-          aria-label="Pickup date and time"
+          aria-label={t("booking.pickupDateTime")}
           type="datetime-local"
           min={localDate() + "T00:00"}
           value={period.start}
@@ -123,9 +158,9 @@ export function DateRangeSelector({
         />
       </label>
       <label>
-        Return date & time
+        {t("booking.returnDateTime")}
         <input
-          aria-label="Return date and time"
+          aria-label={t("booking.returnDateTime")}
           type="datetime-local"
           min={period.start}
           value={period.end}
@@ -136,55 +171,68 @@ export function DateRangeSelector({
     </div>
   );
 }
-export function PriceSummary({
-  car,
-  period,
+
+export function QuoteSummary({
+  quote,
+  loading,
+  error,
 }: {
-  car: Car;
-  period: RentalPeriod;
+  quote: BookingQuote | null;
+  loading?: boolean;
+  error?: string;
 }) {
-  let price;
-  try {
-    price = priceRental(car, period);
-  } catch {
+  const { t } = useI18n();
+  if (loading) {
     return (
-      <p className="error">
-        Select a valid rental period to calculate your price.
+      <div className="price-summary">
+        <p>{t("booking.quoteLoading")}</p>
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <p className="error" role="alert">
+        {error}
       </p>
     );
   }
+  if (!quote) return null;
+  const discountAmount = quote.subtotal - quote.totalPrice;
   return (
     <div className="price-summary">
       <div className="row between">
-        <span>
-          {price.hours <= 6
-            ? `${Math.ceil(price.hours)} hours`
-            : `${price.days} days`}{" "}
-          ×{" "}
-          {price.hours <= 6 ? money(car.dailyPrice / 6) : money(car.dailyPrice)}
-        </span>
-        <span>{money(price.base)}</span>
+        <span>{t("booking.billedHours", { hours: quote.billedHours })}</span>
+        <span>{money(quote.subtotal)}</span>
       </div>
       <div className="row between">
-        <span>Long-term discount {price.discount ? "(20%)" : ""}</span>
-        <span>{price.discount ? `−${money(price.discount)}` : "—"}</span>
+        <span>
+          {quote.discountPercent > 0
+            ? t("booking.discount", { percent: quote.discountPercent })
+            : t("booking.subtotal")}
+        </span>
+        <span>
+          {discountAmount > 0 ? `−${money(discountAmount)}` : money(quote.subtotal)}
+        </span>
       </div>
       <div className="row between price-total">
-        <strong>Estimated total</strong>
-        <strong>{money(price.total)}</strong>
+        <strong>{t("booking.total")}</strong>
+        <strong>{money(quote.totalPrice)}</strong>
       </div>
-      <small>No hidden demo charges. No payment required.</small>
+      <small>{t("booking.almatyTimezoneNote")}</small>
     </div>
   );
 }
+
 export function Benefits() {
+  const { t } = useI18n();
+  const items = [
+    [t("benefits.1Title"), t("benefits.1Text")],
+    [t("benefits.2Title"), t("benefits.2Text")],
+    [t("benefits.3Title"), t("benefits.3Text")],
+  ];
   return (
     <div className="benefit-strip container">
-      {[
-        ["Flexible by nature", "A day, a month, or somewhere in between."],
-        ["A price you can trust", "Clear rates. Everything up front."],
-        ["Ready when you are", "An easy start to every journey."],
-      ].map(([title, text]) => (
+      {items.map(([title, text]) => (
         <div key={title}>
           <CheckCircle2 size={24} />
           <div>
@@ -196,6 +244,7 @@ export function Benefits() {
     </div>
   );
 }
+
 export function PageHeading({
   eyebrow,
   title,

@@ -1,59 +1,66 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { useApp } from "../context/AppContext";
-import { authService } from "../services/authService";
+import { useI18n } from "../i18n";
+
 export default function Auth({ register = false }: { register?: boolean }) {
+  const { t } = useI18n();
   const [show, setShow] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const { setUser } = useApp();
+  const [submitting, setSubmitting] = useState(false);
+  const { login, register: registerUser } = useApp();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+
+  const nextPath = params.get("next") || "/dashboard";
+
   return (
     <div className="auth-layout container page">
       <div className="auth-photo">
-        <img src="/images/hero.jpg" alt="A car ready for a new journey" />
+        <img src="/images/hero.jpg" alt="DriveRent vehicle" />
         <div>
           <h2>
-            Good things
+            {t("auth.photoTitle1")}
             <br />
-            are up ahead.
+            {t("auth.photoTitle2")}
           </h2>
-          <p>Your next journey starts with DriveRent.</p>
+          <p>{t("auth.photoText")}</p>
         </div>
       </div>
       <div className="auth-form">
-        <span className="eyebrow">Your road starts here</span>
-        <h1>{register ? "A little more freedom." : "Welcome back."}</h1>
-        <p>
-          {register
-            ? "Create a demo profile and find your next drive."
-            : "Sign in to your demo driving experience."}
-        </p>
+        <span className="eyebrow">{t("auth.eyebrow")}</span>
+        <h1>{register ? t("auth.createHeading") : t("auth.welcomeBack")}</h1>
+        <p>{register ? t("auth.registerSub") : t("auth.signInSub")}</p>
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
+            setError("");
+            setSubmitting(true);
             try {
-              setUser(
-                authService.signIn(
-                  register ? name : "Demo driver",
-                  email,
-                  password,
-                ),
-              );
+              const user = register
+                ? await registerUser(name, email, password)
+                : await login(email, password);
               setPassword("");
-              navigate("/dashboard");
-            } catch (e) {
-              setError((e as Error).message);
+              navigate(
+                nextPath === "/dashboard" && user.role === "admin"
+                  ? "/admin"
+                  : nextPath,
+              );
+            } catch (err) {
+              setError(err instanceof Error ? err.message : t("error.generic"));
+            } finally {
+              setSubmitting(false);
             }
           }}
         >
           {register && (
             <label>
-              Full name
+              {t("auth.fullName")}
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -64,7 +71,7 @@ export default function Auth({ register = false }: { register?: boolean }) {
             </label>
           )}
           <label>
-            Email address
+            {t("auth.email")}
             <input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -74,9 +81,10 @@ export default function Auth({ register = false }: { register?: boolean }) {
             />
           </label>
           <label>
-            Password
+            {t("auth.password")}
             <div className="password-field">
               <input
+                aria-label={t("auth.password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 type={show ? "text" : "password"}
@@ -86,45 +94,37 @@ export default function Auth({ register = false }: { register?: boolean }) {
               />
               <button
                 type="button"
-                aria-label={show ? "Hide password" : "Show password"}
+                aria-label={
+                  show ? t("auth.hidePassword") : t("auth.showPassword")
+                }
                 onClick={() => setShow(!show)}
               >
                 {show ? <EyeOff size={19} /> : <Eye size={19} />}
               </button>
             </div>
-            <small>
-              Demo only. Use a fictional password of at least 8 characters.
-            </small>
+            <small>{t("auth.passwordHint")}</small>
           </label>
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <Button type="submit">
-            {register ? "Create demo account" : "Sign in"}
-          </Button>
-          <div className="or-divider">or take a look around</div>
-          <Button
-            variant="outline"
-            type="button"
-            onClick={() => {
-              setUser(authService.demo());
-              navigate("/dashboard");
-            }}
-          >
-            Continue as demo driver
+          <Button type="submit" disabled={submitting}>
+            {submitting
+              ? t("auth.submitting")
+              : register
+                ? t("auth.registerBtn")
+                : t("auth.signInBtn")}
           </Button>
         </form>
         <p>
-          {register ? "Already have a profile?" : "New to DriveRent?"}{" "}
+          {register ? t("auth.haveAccount") : t("auth.newHere")}{" "}
           <Link className="text-link" to={register ? "/login" : "/register"}>
-            {register ? "Sign in" : "Create an account"}
+            {register ? t("auth.switchToSignIn") : t("auth.switchToRegister")}
           </Link>
         </p>
         <div className="panel-note">
-          <ShieldCheck size={18} /> Demo authentication. No credentials are
-          stored or verified.
+          <ShieldCheck size={18} /> {t("auth.securityNote")}
         </div>
       </div>
     </div>

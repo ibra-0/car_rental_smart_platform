@@ -1,76 +1,131 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import type { Car, User, Booking, BookingStatus, RentalPeriod } from "../types";
-import { bookingService } from "../services/bookingService";
-import { fleetStorageKey, loadFleet } from "../services/carService";
-interface State {
-  cars: Car[];
-  bookings: Booking[];
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import type { LocationItem, User } from "../types";
+import { setAccessToken, setUnauthorizedHandler } from "../services/api";
+import { authService } from "../services/authService";
+import {
+  locationService,
+  notificationService,
+} from "../services/platformService";
+
+interface AppState {
   user: User | null;
-  setUser: (u: User | null) => void;
-  saveCar: (c: Car) => void;
-  deleteCar: (id: string) => void;
-  createBooking: (c: Car, p: RentalPeriod, location: string) => Booking;
-  changeStatus: (id: string, s: BookingStatus) => void;
+  locations: LocationItem[];
+  unreadCount: number;
+  login: (email: string, password: string) => Promise<User>;
+  register: (name: string, email: string, password: string) => Promise<User>;
+  logout: () => void;
+  updateProfile: (name: string, phone: string) => Promise<User>;
+  refreshLocations: () => Promise<void>;
+  refreshUnreadCount: () => Promise<void>;
 }
-const Context = createContext<State | null>(null);
+
+const Context = createContext<AppState | null>(null);
+
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [cars, setCars] = useState<Car[]>(loadFleet);
-  const [bookings, setBookings] = useState(bookingService.list);
   const [user, setUser] = useState<User | null>(null);
-  function storeCars(next: Car[]) {
-    localStorage.setItem(fleetStorageKey, JSON.stringify(next));
-    setCars(next);
+  const [locations, setLocations] = useState<LocationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const logout = useCallback(() => {
+    setAccessToken(null);
+    setUser(null);
+    setUnreadCount(0);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(logout);
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
+
+  const refreshLocations = useCallback(async () => {
+    try {
+      setLocations(await locationService.list());
+    } catch {
+      setLocations([]);
+    }
+  }, []);
+
+  const refreshUnreadCount = useCallback(async () => {
+    try {
+      const data = await notificationService.list();
+      setUnreadCount(data.unreadCount);
+    } catch {
+      setUnreadCount(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    locationService
+      .list()
+      .then((items) => {
+        if (active) setLocations(items);
+      })
+      .catch(() => {
+        if (active) setLocations([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function login(email: string, password: string): Promise<User> {
+    const token = await authService.login(email, password);
+    setAccessToken(token);
+    try {
+      const me = await authService.me();
+      setUser(me);
+      void refreshUnreadCount();
+      return me;
+    } catch (err) {
+      setAccessToken(null);
+      throw err;
+    }
   }
-  function storeBookings(next: Booking[]) {
-    localStorage.setItem("driverent-bookings-v1", JSON.stringify(next));
-    setBookings(next);
+
+  async function register(
+    name: string,
+    email: string,
+    password: string,
+  ): Promise<User> {
+    await authService.register(name, email, password);
+    return login(email, password);
   }
+
+  async function updateProfile(name: string, phone: string): Promise<User> {
+    const updated = await authService.updateProfile(name, phone);
+    setUser(updated);
+    return updated;
+  }
+
   return (
     <Context.Provider
       value={{
-        cars,
-        bookings,
         user,
-        setUser,
-        saveCar: (c) =>
-          storeCars(
-            cars.some((x) => x.id === c.id)
-              ? cars.map((x) => (x.id === c.id ? c : x))
-              : [...cars, c],
-          ),
-        deleteCar: (id) => {
-          if (
-            bookings.some(
-              (b) =>
-                b.carId === id &&
-                b.status !== "Cancelled" &&
-                b.status !== "Completed",
-            )
-          )
-            throw new Error(
-              "Cancel or complete open reservations before deleting this vehicle.",
-            );
-          storeCars(cars.filter((c) => c.id !== id));
-        },
-        createBooking: (c, p, l) => {
-          const b = bookingService.create(c, p, l, bookingService.list());
-          storeBookings([...bookingService.list(), b]);
-          return b;
-        },
-        changeStatus: (id, s) =>
-          storeBookings(
-            bookings.map((b) =>
-              b.id === id ? bookingService.transition(b, s) : b,
-            ),
-          ),
+        locations,
+        unreadCount,
+        login,
+        register,
+        logout,
+        updateProfile,
+        refreshLocations,
+        refreshUnreadCount,
       }}
     >
       {children}
     </Context.Provider>
   );
 }
+
 export function useApp() {
   const context = useContext(Context);
-  if (!context) throw new Error("App provider is missing");
+  if (!context) throw new Error("AppProvider is missing");
   return context;
 }

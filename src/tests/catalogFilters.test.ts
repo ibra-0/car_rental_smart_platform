@@ -10,41 +10,48 @@ describe("catalog URL state", () => {
     expect(
       parseCatalogFilters(
         new URLSearchParams(
-          "brand=Toyota&category=SUV&query=Land&maxPrice=70000&sort=price-desc&start=2099-01-01T10:00&end=2099-01-03T10:00",
+          "brand=Toyota&category=suv&query=Land&maxPrice=70000&sort=price_desc&start=2099-01-01T10:00&end=2099-01-03T10:00",
         ),
       ),
     ).toMatchObject({
       brand: "Toyota",
-      category: "SUV",
+      category: "suv",
       query: "Land",
       maxPrice: 70000,
-      sort: "price-desc",
+      sort: "price_desc",
       start: "2099-01-01T10:00",
       end: "2099-01-03T10:00",
     });
   });
-  it("rejects malformed budgets and unsupported sorting values", () => {
+
+  it("rejects malformed budgets, unsupported classes and sorting values", () => {
     for (const value of ["NaN", "-1", "Infinity", "200000"])
       expect(
         parseCatalogFilters(
-          new URLSearchParams({ maxPrice: value, sort: "bad" }),
+          new URLSearchParams({
+            maxPrice: value,
+            sort: "bad",
+            category: "spaceship",
+          }),
         ),
-      ).toMatchObject({ maxPrice: 100000, sort: "relevance" });
+      ).toMatchObject({ maxPrice: 100000, sort: "price_asc", category: "" });
   });
+
   it("updates one filter without losing the trip or modifying the original URL", () => {
     const original = new URLSearchParams("start=2099-01-01&brand=Toyota");
-    const next = updateCatalogParam(original, "category", "SUV");
-    expect(next.get("category")).toBe("SUV");
+    const next = updateCatalogParam(original, "category", "suv");
+    expect(next.get("category")).toBe("suv");
     expect(next.get("start")).toBe("2099-01-01");
     expect(original.has("category")).toBe(false);
     expect(updateCatalogParam(next, "brand", "").has("brand")).toBe(false);
   });
+
   it("clears dates while keeping the selected filters and location", () => {
     const result = clearRentalDates(
       new URLSearchParams(
-        "start=2099-01-01&end=2099-01-03&term=long&brand=Toyota&category=SUV&location=Airport",
+        "start=2099-01-01&end=2099-01-03&term=long&brand=Toyota&category=suv&locationId=2",
       ),
     );
-    expect([...result.keys()]).toEqual(["brand", "category", "location"]);
+    expect([...result.keys()]).toEqual(["brand", "category", "locationId"]);
   });
 });

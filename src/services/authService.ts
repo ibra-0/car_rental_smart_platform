@@ -1,16 +1,65 @@
-import type { User } from "../types";
-import { validateCustomer } from "../utils/rental";
+import type { PageResult, Role, User } from "../types";
+import { apiRequest } from "./api";
+import { mapPage, mapUser, type PageDto, type UserDto } from "./mappers";
+
+interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+}
+
 export const authService = {
-  signIn(name: string, email: string, password: string): User {
-    const error = validateCustomer(name, email);
-    if (error) throw new Error(error);
-    if (password.length < 8)
-      throw new Error("Use at least 8 characters for the demo password.");
-    return { id: "demo-customer", name: name.trim(), email };
+  async register(name: string, email: string, password: string): Promise<User> {
+    const dto = await apiRequest<UserDto>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      }),
+    });
+    return mapUser(dto);
   },
-  demo: (): User => ({
-    id: "demo-customer",
-    name: "Demo driver",
-    email: "driver@example.com",
-  }),
+
+  async login(email: string, password: string): Promise<string> {
+    const data = await apiRequest<LoginResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+    return data.access_token;
+  },
+
+  async me(): Promise<User> {
+    return mapUser(await apiRequest<UserDto>("/auth/me"));
+  },
+
+  async updateProfile(name: string, phone: string): Promise<User> {
+    return mapUser(
+      await apiRequest<UserDto>("/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim() || null,
+        }),
+      }),
+    );
+  },
+
+  async adminListUsers(limit = 50, offset = 0): Promise<PageResult<User>> {
+    const query = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    const dto = await apiRequest<PageDto<UserDto>>(`/admin/users?${query}`);
+    return mapPage(dto, mapUser);
+  },
+
+  async adminUpdateRole(userId: number, role: Role): Promise<User> {
+    return mapUser(
+      await apiRequest<UserDto>(`/admin/users/${userId}/role`, {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      }),
+    );
+  },
 };

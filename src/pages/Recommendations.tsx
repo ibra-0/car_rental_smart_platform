@@ -1,178 +1,137 @@
 import { useState } from "react";
 import { Sparkles, Check, Compass } from "lucide-react";
-import type { RecommendationRequest } from "../types";
-import { recommend } from "../services/recommendationService";
-import { useApp } from "../context/AppContext";
-import { CarCard, EmptyState, PageHeading } from "../components/Common";
+import type { CarClass, RecommendationResult, RentalPeriod } from "../types";
+import { recommendationService } from "../services/recommendationService";
+import { useI18n } from "../i18n";
+import { defaultPeriod, money, validateDates } from "../utils/rental";
+import {
+  CarCard,
+  DateRangeSelector,
+  EmptyState,
+  PageHeading,
+} from "../components/Common";
 import { Button } from "../components/ui/Button";
+
 export default function Recommendations() {
-  const { cars } = useApp();
-  const [request, setRequest] = useState<RecommendationRequest>({
-    budget: 35000,
-    budgetType: "daily",
-    days: 3,
-    passengers: 2,
-    category: "",
-    transmission: "",
-    purpose: "City driving",
-  });
-  const [submitted, setSubmitted] = useState<RecommendationRequest | null>(
-    null,
-  );
-  const results = submitted ? recommend(cars, submitted) : [];
-  function update<K extends keyof RecommendationRequest>(
-    k: K,
-    v: RecommendationRequest[K],
-  ) {
-    setRequest({ ...request, [k]: v });
+  const { t } = useI18n();
+  const [period, setPeriod] = useState<RentalPeriod>(defaultPeriod);
+  const [dailyBudget, setDailyBudget] = useState(35000);
+  const [preferredClass, setPreferredClass] = useState<CarClass | "">("");
+  const [results, setResults] = useState<RecommendationResult[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const dateErrorKey = validateDates(period);
+    if (dateErrorKey) {
+      setError(t(dateErrorKey));
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const items = await recommendationService.recommend({
+        startsAt: period.start,
+        endsAt: period.end,
+        dailyBudget,
+        preferredClass,
+      });
+      setResults(items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("error.generic"));
+    } finally {
+      setLoading(false);
+    }
   }
+
+  const periodQuery = `?${new URLSearchParams({ start: period.start, end: period.end })}`;
+
   return (
     <div className="container page">
       <PageHeading
-        eyebrow="A little help finding your way"
-        title="Good plans deserve the right car."
-        text="Tell us what your journey looks like. We’ll take care of the shortlist."
+        eyebrow={t("finder.eyebrow")}
+        title={t("finder.title")}
+        text={t("finder.text")}
       />
       <div className="finder-layout">
-        <form
-          className="form-card"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSubmitted({ ...request });
-          }}
-        >
+        <form className="form-card" onSubmit={handleSubmit}>
           <div className="row">
             <Sparkles className="accent" />
-            <h2>Your journey, in a few details.</h2>
+            <h2>{t("finder.formTitle")}</h2>
           </div>
+          <DateRangeSelector period={period} onChange={setPeriod} />
           <div className="form-grid">
             <label>
-              Budget (₸)
+              {t("finder.dailyBudget")}
               <input
                 type="number"
-                min="1"
-                max="100000000"
+                min="1000"
+                max="1000000"
+                step="1000"
                 required
-                value={request.budget}
-                onChange={(e) => update("budget", +e.target.value)}
+                value={dailyBudget}
+                onChange={(e) => setDailyBudget(+e.target.value)}
               />
             </label>
             <label>
-              Budget type
+              {t("finder.preferredClass")}
               <select
-                value={request.budgetType}
+                value={preferredClass}
                 onChange={(e) =>
-                  update("budgetType", e.target.value as "daily" | "total")
+                  setPreferredClass(e.target.value as CarClass | "")
                 }
               >
-                <option value="daily">Per day</option>
-                <option value="total">Whole rental</option>
-              </select>
-            </label>
-            <label>
-              Rental duration (days)
-              <input
-                type="number"
-                min="1"
-                max="365"
-                required
-                value={request.days}
-                onChange={(e) => update("days", +e.target.value)}
-              />
-            </label>
-            <label>
-              Passengers
-              <input
-                type="number"
-                min="1"
-                max="7"
-                required
-                value={request.passengers}
-                onChange={(e) => update("passengers", +e.target.value)}
-              />
-            </label>
-            <label>
-              Vehicle class
-              <select
-                value={request.category}
-                onChange={(e) => update("category", e.target.value)}
-              >
-                <option value="">Open to possibilities</option>
-                {["Economy", "Comfort", "SUV", "Premium"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Transmission
-              <select
-                value={request.transmission}
-                onChange={(e) => update("transmission", e.target.value)}
-              >
-                <option value="">No preference</option>
-                <option>Automatic</option>
-                <option>Manual</option>
+                <option value="">{t("finder.anyClass")}</option>
+                <option value="economy">{t("class.economy")}</option>
+                <option value="comfort">{t("class.comfort")}</option>
+                <option value="suv">{t("class.suv")}</option>
               </select>
             </label>
           </div>
-          <label>
-            What brings you to the road?
-            <select
-              value={request.purpose}
-              onChange={(e) => update("purpose", e.target.value)}
-            >
-              {[
-                "City driving",
-                "Business trip",
-                "Family travel",
-                "Long-distance travel",
-                "Premium experience",
-              ].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <Button type="submit">
-            <Sparkles size={18} /> Find my matches
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={loading}>
+            <Sparkles size={18} />{" "}
+            {loading ? t("finder.searching") : t("finder.submit")}
           </Button>
-          <small>
-            This demo uses transparent preference matching, not a trained AI
-            model. Trip dates and availability are confirmed when booking.
-          </small>
         </form>
         <aside className="finder-explainer">
           <div className="compass-symbol">
             <Compass size={88} strokeWidth={1} />
           </div>
           <h2>
-            A car that fits.
-            <br />A journey that flows.
+            {t("finder.explainerTitle1")}
+            <br />
+            {t("finder.explainerTitle2")}
           </h2>
-          <p>
-            We start with your budget and passenger needs, then look at your
-            preferred class and the purpose of your trip.
-          </p>
-          <p>
-            Planning to stay a while? We include the 20% long-term discount for
-            rentals of 30 days or more.
-          </p>
+          <p>{t("finder.explainerText1")}</p>
+          <p>{t("finder.explainerText2")}</p>
         </aside>
       </div>
-      {submitted && (
+      {results !== null && (
         <section className="section" aria-live="polite">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">Your personalised shortlist</span>
-              <h2>{results.length} ways to get going.</h2>
+              <span className="eyebrow">{t("finder.resultsEyebrow")}</span>
+              <h2>{t("finder.resultsTitle", { count: results.length })}</h2>
             </div>
           </div>
           {results.length ? (
             <div className="car-grid">
-              {results.slice(0, 6).map((r) => (
+              {results.map((r) => (
                 <div className="recommendation-card" key={r.car.id}>
-                  <CarCard car={r.car} />
+                  <CarCard car={r.car} query={periodQuery} />
                   <div className="match-reasons">
-                    <strong>Why it fits your plans</strong>
+                    <strong>
+                      {t("finder.quotedTotal", {
+                        price: money(r.quote.totalPrice),
+                      })}
+                    </strong>
+                    <span className="muted">{t("finder.whyItFits")}</span>
                     {r.reasons.map((x) => (
                       <span key={x}>
                         <Check size={15} />
@@ -185,8 +144,8 @@ export default function Recommendations() {
             </div>
           ) : (
             <EmptyState
-              title="Let’s open up the possibilities."
-              text="Try a higher budget, fewer passengers, or a different vehicle class."
+              title={t("finder.noMatchesTitle")}
+              text={t("finder.noMatchesText")}
             />
           )}
         </section>
