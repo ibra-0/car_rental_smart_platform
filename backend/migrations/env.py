@@ -4,6 +4,9 @@ from app.auth import models as auth_models  # noqa: F401
 from app.bookings import models as booking_models  # noqa: F401
 from app.cars import models as car_models  # noqa: F401
 from app.db import Base, get_engine
+from app.locations import models as locations_models  # noqa: F401
+from app.notifications import models as notifications_models  # noqa: F401
+from app.reviews import models as reviews_models  # noqa: F401
 
 target_metadata = Base.metadata
 

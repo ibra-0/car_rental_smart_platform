@@ -56,9 +56,17 @@ def test_car_validation(client, admin_headers, car):
     assert client.get("/api/v1/cars", params={"limit": 101}).status_code == 422
 
 
-def test_seed_adds_twelve_cars_without_duplicates(client, engine):
+def test_seed_adds_twelve_cars_without_duplicates(client, engine, admin_headers):
     with Session(engine) as db:
         assert seed_cars(db) == 12
         with pytest.raises(SystemExit):
             seed_cars(db)
     assert client.get("/api/v1/cars").json()["total"] == 12
+    assert len(client.get("/api/v1/locations").json()) == 4
+    search = client.get("/api/v1/search", params={"q": "Almaty"}).json()
+    assert search["cars"] and search["locations"]
+    assert len(search["reviews"]) == 2
+    assert all(review["comment"].startswith("Demo review:") for review in search["reviews"])
+    users = client.get("/api/v1/admin/users", headers=admin_headers)
+    assert users.status_code == 200
+    assert any(user["name"] == "Demo reviewer" for user in users.json()["items"])

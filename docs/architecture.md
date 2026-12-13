@@ -7,10 +7,17 @@ Alembic owns the schema; the application never calls `create_all` on startup.
 erDiagram
     USERS ||--o{ BOOKINGS : places
     CARS ||--o{ BOOKINGS : reserves
+    LOCATIONS o|--o{ BOOKINGS : pickup_at
+    USERS ||--o{ REVIEWS : writes
+    CARS ||--o{ REVIEWS : receives
+    BOOKINGS o|--o{ REVIEWS : relates_to
+    USERS ||--o{ NOTIFICATIONS : receives
+    BOOKINGS o|--o{ NOTIFICATIONS : triggers
     USERS {
         int id PK
         string name
         string email UK
+        string phone
         string password_hash
         string role
         timestamptz created_at
@@ -33,6 +40,7 @@ erDiagram
         int id PK
         int user_id FK
         int car_id FK
+        int location_id FK
         timestamptz starts_at
         timestamptz ends_at
         string status
@@ -42,6 +50,33 @@ erDiagram
         bigint subtotal
         int discount_percent
         bigint total_price
+        timestamptz created_at
+    }
+    LOCATIONS {
+        int id PK
+        string name
+        string address
+        string district
+        string working_hours
+        string phone
+        boolean is_active
+    }
+    REVIEWS {
+        int id PK
+        int user_id FK
+        int car_id FK
+        int booking_id FK
+        int rating
+        text comment
+        timestamptz created_at
+    }
+    NOTIFICATIONS {
+        int id PK
+        int user_id FK
+        int booking_id FK
+        string title
+        text message
+        boolean is_read
         timestamptz created_at
     }
 ```
@@ -67,13 +102,15 @@ The overlap rule is `existing.start < requested.end AND existing.end > requested
 Intervals are half-open. The PostgreSQL `btree_gist` extension enables an exclusion
 constraint on `(car_id, tstzrange(starts_at, ends_at, '[)'))` for pending/confirmed rows.
 
-Creation locks the car while reading its active flag and current rates, rechecks availability,
-and commits the booking. The database constraint independently rejects conflicting writes,
+Creation checks the optional pickup location, locks the car while reading its active flag and
+current rates, rechecks availability and commits the booking and its notification together.
+The database constraint independently rejects conflicting writes,
 including writes outside the API. Exclusion violations become HTTP 409; other unexpected
 database errors remain errors.
 
-Status changes lock only the booking row before validating the transition. Cancelled,
-rejected and completed bookings stay in history. There is no hard-delete endpoint.
+Status changes lock the booking row before validating the transition and add a notification in
+the same transaction. Cancelled, rejected and completed bookings stay in history.
+Vehicle and location deletion preserves referenced booking history.
 
 ## Boundaries
 

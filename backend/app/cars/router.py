@@ -1,15 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import AdminUser
 from app.bookings.availability import available_cars
+from app.bookings.models import BLOCKING_STATUSES, Booking
 from app.cars.models import Car
 from app.cars.schemas import CarCreate, CarFilters, CarResponse, CarUpdate
 from app.common import Page, Pagination
 from app.db import get_db
+from app.reviews.models import Review
 
 router = APIRouter(prefix="/cars", tags=["cars"])
 admin_router = APIRouter(prefix="/admin/cars", tags=["admin cars"])
@@ -86,3 +88,31 @@ def update_car(
     db.commit()
     db.refresh(car)
     return car
+
+
+@admin_router.delete("/{car_id}", status_code=204)
+def delete_car(car_id: int, admin: AdminUser, db: Session = Depends(get_db)):
+    car = db.get(Car, car_id, with_for_update=True)
+    if car is None:
+        raise HTTPException(status_code=404, detail="Car not found")
+    active_booking = db.scalar(
+        select(Booking.id)
+        .where(Booking.car_id == car_id, Booking.status.in_(BLOCKING_STATUSES))
+        .limit(1)
+    )
+    if active_booking is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Cancel or complete active bookings before deleting this vehicle.",
+        )
+    history = db.scalar(select(Booking.id).where(Booking.car_id == car_id).limit(1))
+    if history is not None:
+        raise HTTPException(
+            status_code=409, detail="Vehicle has booking history and cannot be deleted."
+        )
+    review_history = db.scalar(select(Review.id).where(Review.car_id == car_id).limit(1))
+    if review_history is not None:
+        raise HTTPException(status_code=409, detail="Vehicle has reviews and cannot be deleted.")
+    db.delete(car)
+    db.commit()
+    return Response(status_code=204)

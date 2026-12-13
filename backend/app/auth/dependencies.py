@@ -45,5 +45,25 @@ def get_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
     return user
 
 
+def get_optional_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    db: Session = Depends(get_db),
+) -> User | None:
+    if credentials is None:
+        return None
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            get_settings().jwt_secret.get_secret_value(),
+            algorithms=["HS256"],
+            options={"require": ["sub", "iat", "exp"]},
+        )
+        user_id = int(payload["sub"])
+    except (jwt.InvalidTokenError, ValueError):
+        return None
+    return db.get(User, user_id)
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
 AdminUser = Annotated[User, Depends(get_admin)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]

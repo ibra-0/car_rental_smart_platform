@@ -22,6 +22,10 @@ Send `Authorization: Bearer <access_token>` for protected requests. `GET /auth/m
 to log in again. The role is `user` or `admin`; hiding admin controls does not replace server authorization.
 Keep the token in React memory for the MVP and ask for login after a page reload.
 
+`PATCH /auth/me` updates the authenticated user's name and optional phone. Admin user
+operations are `GET /admin/users` and `PATCH /admin/users/{id}/role`. An administrator
+cannot demote their own account.
+
 ## Catalog
 
 `GET /cars` is public. Query parameters:
@@ -42,6 +46,26 @@ All paginated endpoints return `{ "items": [...], "total": 12, "limit": 20, "off
 `daily_price`, `is_active`. Each ID identifies a physical vehicle.
 
 Use `URLSearchParams` for query strings so `+05:00` is encoded correctly.
+
+## Locations, reviews, notifications and global search
+
+`GET /locations` lists active pickup points. Administrators can list, create, update
+and delete locations under `/admin/locations`. Bookings may include `location_id`;
+inactive or unknown locations are rejected, and responses include the selected location.
+
+`GET /cars/{id}/reviews` returns reviews and their average rating. Authenticated users
+can add a 1–5 star review with `POST /cars/{id}/reviews`; administrators can delete
+reviews under `/admin/reviews/{id}`.
+
+`GET /notifications` returns only the authenticated user's notifications and unread
+count. Use `PATCH /notifications/{id}/read` or `POST /notifications/read-all` to mark
+them read. Booking creation, cancellation and administrator status changes create a
+notification in the same database transaction.
+
+`GET /search?q=<query>&limit=6` returns matching cars, active locations and reviews.
+An authenticated user's results also include their matching bookings. An administrator
+can search all bookings. Search terms must contain at least one non-whitespace character.
+Car and location results are limited to active records.
 
 ## Quote and booking
 

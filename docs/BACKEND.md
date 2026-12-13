@@ -31,7 +31,8 @@ docker compose up -d --wait api
 - [OpenAPI JSON](http://localhost:8000/openapi.json)
 - [Database health check](http://localhost:8000/health)
 
-The catalog seed adds 12 cars and requires an empty catalog. It never changes existing cars.
+The catalog seed adds 12 cars and two labeled demo reviews. It adds four Almaty pickup
+locations when the locations table is empty. It requires an empty vehicle catalog.
 Demo photos are illustrative placeholders; replace their URLs using the administrator API.
 Migrations run explicitly, not automatically when the application starts.
 

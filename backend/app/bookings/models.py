@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.auth.models import User
 from app.cars.models import Car
 from app.db import Base
+from app.locations.models import Location
 
 
 class BookingStatus(StrEnum):
@@ -27,6 +28,9 @@ class Booking(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     car_id: Mapped[int] = mapped_column(ForeignKey("cars.id"))
+    location_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="RESTRICT"), nullable=True
+    )
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[BookingStatus] = mapped_column(
@@ -49,6 +53,7 @@ class Booking(Base):
 
     car: Mapped[Car] = relationship(lazy="joined")
     user: Mapped[User] = relationship()
+    location: Mapped[Location | None] = relationship(back_populates="bookings", lazy="joined")
 
     __table_args__ = (
         CheckConstraint("ends_at > starts_at", name="booking_period"),

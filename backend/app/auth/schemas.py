@@ -28,8 +28,18 @@ class UserResponse(OutputModel):
     id: int
     name: str
     email: EmailStr
+    phone: str | None
     role: Role
     created_at: datetime
+
+
+class ProfileUpdate(InputModel):
+    name: Name
+    phone: str | None = Field(default=None, max_length=32)
+
+
+class RoleUpdate(InputModel):
+    role: Role
 
 
 class TokenResponse(OutputModel):
