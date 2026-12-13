@@ -6,7 +6,7 @@ Student 1: **Razyyev Ibrakhim (24B030181)** — frontend development, UI/UX, res
 
 ## Frontend
 
-React, TypeScript, Vite, Tailwind CSS, React Router, Lucide and accessible Radix UI primitives. Includes a 24-car Kazakhstan-focused demo fleet with licensed model-specific reference photographs, search and filters, date-based rental estimates, booking/cancellation, customer history, demo sign-in, recommendations and administration.
+The React and TypeScript frontend uses Vite, Tailwind CSS, React Router, Lucide and Radix UI. It offers English and Russian interfaces, KZT prices, a vehicle catalog with licensed reference photographs, global search, rental quotes, bookings, reviews, recommendations and role-based administration. The catalog and other application data come from the FastAPI API.
 
 Use Node.js 26 and npm 11 or newer. From the repository root:
 
@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the Local URL printed by Vite, normally `http://localhost:5173`.
+Open the local URL printed by Vite, normally `http://localhost:5173`. Start the API as described below to browse the catalog or use account and booking features.
 
 ```sh
 npm run lint
@@ -25,16 +25,17 @@ npm run build
 npm run test:e2e
 ```
 
-Playwright tests use an installed Google Chrome. See [frontend documentation](docs/FRONTEND_GUIDE.md) for architecture, routes, pricing assumptions, privacy boundaries and browser setup, and the [initial verification report](docs/VERIFICATION.md) for executed checks.
+Playwright uses an installed Google Chrome and intercepts API requests with test fixtures. Use the live HTTP check below to exercise the running API. See the [frontend guide](docs/FRONTEND_GUIDE.md) for routes, configuration and data handling, and the [initial verification report](docs/VERIFICATION.md) for historical results.
 
 ## Local review setup
 
-The local review uses frontend `http://localhost:5173`, backend `http://localhost:8010/docs`, and PostgreSQL on `127.0.0.1:5440` because the default backend/database ports are occupied by another project. Port overrides belong in the ignored root `.env`:
+This example uses Vite on port 5173, the API on 8010, and PostgreSQL on 5440. Set the port overrides and frontend API URL in the ignored root `.env`:
 
 ```dotenv
 API_PORT=8010
 POSTGRES_PORT=5440
 TEST_POSTGRES_PORT=5434
+VITE_API_BASE_URL=http://localhost:8010/api/v1
 ```
 
 When running Python outside Docker, update the host port in `DATABASE_URL` and `TEST_DATABASE_URL` to match. Docker Compose uses service names internally and keeps port 5432 inside the database containers. The API is bound to loopback for local development.
@@ -46,7 +47,7 @@ docker compose up -d --wait db api
 npm run dev
 ```
 
-On a first setup, follow the backend guide to build the image, apply migrations and seed the empty catalog before starting the API. The seed command intentionally refuses a nonempty catalog; do not rerun it on every startup.
+On a first setup, follow the [backend setup guide](docs/BACKEND.md) to configure local secrets, build the image, apply migrations and seed an empty catalog. The seed command refuses a nonempty catalog. Keep the frontend origin in the API's `CORS_ORIGINS` allowlist, including the actual host and port. Restart Vite after changing its environment variables.
 
 Run the live HTTP check against the local API:
 
@@ -70,11 +71,11 @@ The backend deployment blueprint describes paid resources. Synchronizing this re
 
 ## Integration status
 
-**The frontend currently uses its local mock services and is not connected to the backend.** Pulling both projects into one repository does not change that behavior. No real payments are implemented.
+The async services in `src/services` use a shared API client. It reads `VITE_API_BASE_URL` first, then `VITE_API_URL`, and defaults to `http://localhost:8010/api/v1`. For Compose's default API port, set `VITE_API_BASE_URL=http://localhost:8000/api/v1`. When starting from `.env.example`, replace the legacy `/api` placeholder with an API URL that includes `/api/v1`. The app does not read `VITE_USE_MOCKS`. Keep secrets out of `VITE_` variables because they are included in the browser bundle.
 
-The existing backend’s local base URL is `http://localhost:8000/api/v1`. Its actual contract is documented in [docs/frontend.md](docs/frontend.md) and generated OpenAPI. The original [frontend API proposal](docs/API_CONTRACT.md) is retained as a proposal; it differs from the implemented backend. Integration must reconcile authentication, field names, timestamps, pricing and booking statuses through `src/services` before switching the UI to real requests.
+Registration and sign-in use the FastAPI auth endpoints. The browser keeps the bearer token in memory, so a page reload requires signing in again. Booking records and fleet changes are stored by the backend. Real payments are outside project scope.
 
-The frontend currently uses `VITE_API_BASE_URL` as a future adapter placeholder. The backend handoff uses `VITE_API_URL`; neither setting alone connects the current mock UI. Credentials must stay out of source control and browser localStorage.
+For current endpoints and payloads, use the [backend API handoff](docs/frontend.md) and the running API's `/docs` or `/openapi.json`. The [original API proposal](docs/API_CONTRACT.md) captures the initial design.
 
 ## Repository structure
 
