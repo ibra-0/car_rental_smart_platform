@@ -59,7 +59,7 @@ export const locationService = {
     if (input.district !== undefined) payload.district = input.district.trim();
     if (input.workingHours !== undefined)
       payload.working_hours = input.workingHours.trim();
-    if (input.phone !== undefined) payload.phone = input.phone.trim();
+    if (input.phone !== undefined) payload.phone = input.phone.trim() || null;
     if (input.isActive !== undefined) payload.is_active = input.isActive;
     return mapLocation(
       await apiRequest<LocationDto>(`/admin/locations/${id}`, {

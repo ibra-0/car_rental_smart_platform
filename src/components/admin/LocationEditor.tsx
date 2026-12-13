@@ -85,7 +85,6 @@ export function LocationEditor({
             <label>
               {t("admin.phone")}
               <input
-                required
                 value={editing.phone}
                 onChange={(e) =>
                   setEditing({ ...editing, phone: e.target.value })

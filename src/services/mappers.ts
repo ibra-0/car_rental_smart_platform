@@ -48,7 +48,7 @@ export interface LocationDto {
   address: string;
   district: string;
   working_hours: string;
-  phone: string;
+  phone: string | null;
   is_active: boolean;
 }
 
@@ -173,7 +173,7 @@ export const mapLocation = (dto: LocationDto): LocationItem => ({
   address: dto.address,
   district: dto.district,
   workingHours: dto.working_hours,
-  phone: dto.phone,
+  phone: dto.phone ?? "",
   isActive: dto.is_active,
 });
 
@@ -182,7 +182,7 @@ export const toLocationPayload = (input: LocationInput) => ({
   address: input.address.trim(),
   district: input.district.trim(),
   working_hours: input.workingHours.trim(),
-  phone: input.phone.trim(),
+  phone: input.phone.trim() || null,
   is_active: input.isActive,
 });
 
