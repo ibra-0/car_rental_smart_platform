@@ -130,7 +130,7 @@ export default function Home() {
                 >
                   {vehicle && (
                     <img
-                      src={vehicle.imageUrl}
+                      src={vehicle.displayImageUrl}
                       alt={`${vehicle.brand} ${vehicle.model}`}
                       loading="lazy"
                     />

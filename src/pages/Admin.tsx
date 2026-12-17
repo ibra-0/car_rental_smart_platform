@@ -54,7 +54,7 @@ const blankCar: EditingCar = {
   transmission: "automatic",
   seats: 5,
   description: "Comfortable vehicle for city and highway driving in Almaty.",
-  imageUrl: "/images/fleet/camry.jpg",
+  imageUrl: "",
   hourlyPrice: 2500,
   dailyPrice: 25000,
   isActive: true,
@@ -453,7 +453,7 @@ export default function Admin() {
                           <tr key={c.id}>
                             <td>
                               <div className="table-vehicle">
-                                <img src={c.imageUrl || "/images/hero.jpg"} alt="" />
+                                <img src={c.displayImageUrl} alt="" />
                                 <div>
                                   <strong>
                                     {c.brand} {c.model}

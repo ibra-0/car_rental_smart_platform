@@ -199,7 +199,7 @@ export default function Details() {
         <div>
           <div className="gallery-main">
             <img
-              src={car.imageUrl || "/images/hero.jpg"}
+              src={car.displayImageUrl}
               alt={`${car.brand} ${car.model}`}
             />
             <span>{t("details.referencePhoto")}</span>

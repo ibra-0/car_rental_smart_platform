@@ -77,7 +77,7 @@ describe("DTO mappers and currency", () => {
       transmission: "automatic",
       seats: 5,
       description: "Reliable sedan",
-      image_url: "/images/fleet/camry.jpg",
+      image_url: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=1200",
       hourly_price: 2500,
       daily_price: 25000,
       is_active: true,
@@ -87,6 +87,7 @@ describe("DTO mappers and currency", () => {
     expect(toCarPayload(car)).toMatchObject({
       brand: "Toyota",
       car_class: "comfort",
+      image_url: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=1200",
       hourly_price: 2500,
       daily_price: 25000,
       is_active: true,
@@ -126,7 +127,7 @@ describe("DTO mappers and currency", () => {
           hourly_price: 1000,
           daily_price: 10000,
           is_active: true,
-        }).imageUrl,
+        }).displayImageUrl,
       ).toBe(expectedImage);
     }
   });
@@ -147,7 +148,7 @@ describe("DTO mappers and currency", () => {
         hourly_price: 1000,
         daily_price: 10000,
         is_active: true,
-      }).imageUrl,
+      }).displayImageUrl,
     ).toBe(customImage);
   });
 

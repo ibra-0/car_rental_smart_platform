@@ -17,19 +17,9 @@ export interface User {
   createdAt: string;
 }
 
-export interface Car {
+export interface Car extends CarInput {
   id: number;
-  brand: string;
-  model: string;
-  year: number;
-  carClass: CarClass;
-  transmission: Transmission;
-  seats: number;
-  description: string;
-  imageUrl: string;
-  hourlyPrice: number;
-  dailyPrice: number;
-  isActive: boolean;
+  displayImageUrl: string;
 }
 
 export interface CarInput {

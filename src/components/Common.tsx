@@ -46,7 +46,7 @@ export function CarCard({ car, query = "" }: { car: Car; query?: string }) {
     <article className="car-card">
       <Link to={`/cars/${car.id}${query}`} className="car-photo">
         <img
-          src={car.imageUrl || "/images/hero.jpg"}
+          src={car.displayImageUrl}
           alt={`${car.brand} ${car.model}`}
           loading="lazy"
         />

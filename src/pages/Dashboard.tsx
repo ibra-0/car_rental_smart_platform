@@ -241,7 +241,7 @@ export default function Dashboard() {
                 shown.map((b) => (
                   <article className="booking-card" key={b.id}>
                     <img
-                      src={b.car.imageUrl || "/images/hero.jpg"}
+                      src={b.car.displayImageUrl}
                       alt={`${b.car.brand} ${b.car.model}`}
                     />
                     <div className="booking-card-body">

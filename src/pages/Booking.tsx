@@ -232,7 +232,7 @@ export default function BookingPage() {
         </form>
         <aside className="summary-card">
           <img
-            src={car.imageUrl || "/images/hero.jpg"}
+            src={car.displayImageUrl}
             alt={`${car.brand} ${car.model}`}
           />
           <div>

@@ -152,7 +152,10 @@ export function VehicleEditor({
               onChange={(e) =>
                 setEditing({ ...editing, imageUrl: e.target.value })
               }
-              placeholder="/images/fleet/camry.jpg"
+              type="url"
+              pattern="https?://.+"
+              maxLength={2048}
+              placeholder="https://example.com/car.jpg"
             />
           </label>
           <label>

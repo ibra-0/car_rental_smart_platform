@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
+const seededImage =
+  "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=1200";
+
 function installApiHarness(page: Page) {
   let currentRole: "user" | "admin" | null = null;
   const cars = [
@@ -12,7 +15,7 @@ function installApiHarness(page: Page) {
       transmission: "automatic",
       seats: 5,
       description: "Reliable comfort sedan for Almaty streets.",
-      image_url: "/images/fleet/camry.jpg",
+      image_url: seededImage,
       hourly_price: 2500,
       daily_price: 25000,
       is_active: true,
@@ -26,7 +29,7 @@ function installApiHarness(page: Page) {
       transmission: "automatic",
       seats: 5,
       description: "Fuel-efficient city compact.",
-      image_url: "/images/fleet/accent.jpg",
+      image_url: seededImage,
       hourly_price: 1500,
       daily_price: 15000,
       is_active: true,
@@ -266,6 +269,10 @@ function installApiHarness(page: Page) {
     if (path === "/admin/cars" && method === "GET") {
       return json({ items: cars, total: cars.length, limit: 100, offset: 0 });
     }
+    if (path === "/admin/cars/1" && method === "PATCH") {
+      Object.assign(cars[0], req.postDataJSON());
+      return json(cars[0]);
+    }
     if (path === "/admin/cars" && method === "POST") {
       const body = req.postDataJSON() as (typeof cars)[number];
       const created = { ...body, id: cars.length + 1 };
@@ -379,6 +386,23 @@ test("multilanguage switching, global search, customer booking, and RBAC admin p
   await expect(
     page.getByRole("heading", { name: "At a glance." }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Vehicles", exact: true }).click();
+  await page.getByRole("button", { name: "Edit Toyota Camry" }).click();
+  await expect(page.getByLabel("Image URL")).toHaveValue(seededImage);
+  await page.getByLabel("Daily price (₸)").fill("26000");
+  const save = page.waitForRequest(
+    (req) => req.method() === "PATCH" && req.url().endsWith("/admin/cars/1"),
+  );
+  await page.getByRole("button", { name: "Save vehicle" }).click();
+  expect((await save).postDataJSON()).toMatchObject({
+    image_url: seededImage,
+    daily_price: 26000,
+  });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".table-vehicle img").first()).toHaveAttribute(
+    "src",
+    "/images/fleet/camry.jpg",
+  );
   await page.getByRole("button", { name: "Users", exact: true }).click();
   await expect(page.getByText("alex@example.com")).toBeVisible();
 });
@@ -440,13 +464,50 @@ test("home reports catalog API errors instead of hiding them", async ({ page }) 
   await expect(page.locator(".car-grid")).toHaveCount(0);
 });
 
+test("seeded car photos match the catalog and detail pages", async ({
+  page,
+}) => {
+  await installApiHarness(page);
+  await page.goto("/cars");
+
+  const cardImages = page.locator(".car-card img");
+  await expect(cardImages).toHaveCount(2);
+  await page.evaluate(() => {
+    document.querySelectorAll<HTMLImageElement>(".car-card img").forEach((img) => {
+      img.loading = "eager";
+    });
+  });
+  await expect
+    .poll(() =>
+      cardImages.evaluateAll((images) =>
+        images.every((img) => img.complete && img.naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
+  await expect(cardImages.nth(0)).toHaveAttribute(
+    "src",
+    "/images/fleet/camry.jpg",
+  );
+  await expect(cardImages.nth(1)).toHaveAttribute(
+    "src",
+    "/images/fleet/accent.jpg",
+  );
+
+  await page.getByRole("link", { name: "View details" }).first().click();
+  const detailImage = page.locator(".gallery-main img");
+  await expect(detailImage).toHaveAttribute("src", "/images/fleet/camry.jpg");
+  await detailImage.evaluate((img: HTMLImageElement) => img.decode());
+});
+
 test("responsive layouts have no horizontal overflow", async ({ page }) => {
   await installApiHarness(page);
-  for (const width of [375, 768, 1024, 1440]) {
+  for (const width of [375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const route of ["/", "/cars", "/search", "/recommendations", "/login"]) {
+    for (const route of ["/", "/cars", "/cars/1", "/search", "/recommendations", "/login"]) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
+      if (route === "/cars") await expect(page.locator(".car-card")).toHaveCount(2);
+      if (route === "/cars/1") await expect(page.locator(".price-total")).toBeVisible();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
