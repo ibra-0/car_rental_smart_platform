@@ -425,6 +425,21 @@ test("quote loading replaces stale prices and blocks booking", async ({ page }) 
   await expect(confirmButton).toBeEnabled();
 });
 
+test("home reports catalog API errors instead of hiding them", async ({ page }) => {
+  await installApiHarness(page);
+  await page.route(/\/api\/v1\/cars\?/, async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Catalog unavailable" }),
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Catalog unavailable");
+  await expect(page.locator(".car-grid")).toHaveCount(0);
+});
+
 test("responsive layouts have no horizontal overflow", async ({ page }) => {
   await installApiHarness(page);
   for (const width of [375, 768, 1024, 1440]) {

@@ -20,6 +20,7 @@ export default function Home() {
   const { t } = useI18n();
   const [cars, setCars] = useState<Car[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -28,8 +29,11 @@ export default function Home() {
       .then((page) => {
         if (active) setCars(page.items);
       })
-      .catch(() => {
-        if (active) setCars([]);
+      .catch((err) => {
+        if (active) {
+          setCars([]);
+          setError(err instanceof Error ? err.message : t("error.generic"));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -37,7 +41,7 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   const categories: { id: CarClass; name: string; copy: string }[] = [
     { id: "economy", name: t("class.economy"), copy: t("home.catEconomyCopy") },
@@ -97,6 +101,10 @@ export default function Home() {
           <div className="loading" role="status">
             {t("app.loading")}
           </div>
+        ) : error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
         ) : (
           <CarGrid cars={cars.slice(0, 3)} />
         )}
