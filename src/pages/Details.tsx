@@ -8,18 +8,13 @@ import {
   ChevronLeft,
   Star,
 } from "lucide-react";
-import type { BookingQuote, Car, RentalPeriod, Review } from "../types";
+import type { Car, Review } from "../types";
 import { useApp } from "../context/AppContext";
 import { carService } from "../services/carService";
-import { bookingService } from "../services/bookingService";
 import { reviewService } from "../services/platformService";
 import { useI18n } from "../i18n";
-import {
-  defaultPeriod,
-  formatAlmatyDateTime,
-  money,
-  validateDates,
-} from "../utils/rental";
+import { formatAlmatyDateTime, money } from "../utils/rental";
+import { useRentalQuote } from "./useRentalQuote";
 import {
   CarGrid,
   DateRangeSelector,
@@ -43,16 +38,7 @@ export default function Details() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  const [period, setPeriod] = useState({
-    start: params.get("start") || defaultPeriod().start,
-    end: params.get("end") || defaultPeriod().end,
-  });
-  const [quoteResult, setQuoteResult] = useState<{
-    key: string;
-    quote: BookingQuote | null;
-    error: string | null;
-  } | null>(null);
-
+  const { period, setPeriod, summary } = useRentalQuote(car?.id, params);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [avgRating, setAvgRating] = useState<number | null>(null);
   const [rating, setRating] = useState(5);
@@ -92,46 +78,6 @@ export default function Details() {
     };
   }, [carId, invalidId]);
 
-  const dateProblemKey = validateDates(period);
-  const quoteKey = car ? `${car.id}:${period.start}:${period.end}` : "";
-  const matchingQuote = quoteResult?.key === quoteKey ? quoteResult : null;
-  const quoteLoading = !!car && !dateProblemKey && !matchingQuote;
-
-  useEffect(() => {
-    if (!car || dateProblemKey) return;
-    let active = true;
-    const key = `${car.id}:${period.start}:${period.end}`;
-    bookingService
-      .quote(car.id, period)
-      .then((q) => {
-        if (!active) return;
-        setQuoteResult({ key, quote: q, error: null });
-      })
-      .catch((err) => {
-        if (!active) return;
-        setQuoteResult({
-          key,
-          quote: null,
-          error: err instanceof Error ? err.message : null,
-        });
-      });
-    return () => {
-      active = false;
-    };
-  }, [car, period, dateProblemKey]);
-
-  const effectiveQuote = dateProblemKey ? null : (matchingQuote?.quote ?? null);
-  const effectiveQuoteError = dateProblemKey
-    ? t(dateProblemKey)
-    : matchingQuote && !matchingQuote.quote
-      ? (matchingQuote.error ?? t("error.generic"))
-      : "";
-
-  function handlePeriodChange(nextPeriod: RentalPeriod) {
-    setQuoteResult(null);
-    setPeriod(nextPeriod);
-  }
-
   async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!car || !comment.trim()) return;
@@ -166,8 +112,6 @@ export default function Details() {
   }
   if (invalidId || notFound || !car) return <ErrorState />;
 
-  const valid =
-    car.isActive && !dateProblemKey && !!effectiveQuote && !effectiveQuoteError;
   const query = new URLSearchParams({
     start: period.start,
     end: period.end,
@@ -175,6 +119,9 @@ export default function Details() {
   if (params.get("locationId")) {
     query.set("locationId", params.get("locationId")!);
   }
+
+  const bookingPath = `/booking/${car.id}?${query}`;
+  const bookLabel = t(user ? "details.bookThisCar" : "details.signInToBook");
 
   return (
     <div className="container page">
@@ -193,7 +140,7 @@ export default function Details() {
             {car.brand} {car.model}
           </h1>
         </div>
-        <StatusBadge value={car.isActive ? "available" : "inactive"} />
+        {summary.quote && <StatusBadge value="available" />}
       </div>
       <div className="detail-layout">
         <div>
@@ -328,28 +275,16 @@ export default function Details() {
             <span className="discount-badge">{t("details.monthlyBadge")}</span>
           </div>
           <p>{t("details.panelSubtitle")}</p>
-          <DateRangeSelector period={period} onChange={handlePeriodChange} />
-          <QuoteSummary
-            quote={effectiveQuote}
-            loading={quoteLoading}
-            error={effectiveQuoteError}
-          />
-          {user ? (
-            <Button asChild={valid} disabled={!valid}>
-              {valid ? (
-                <Link to={`/booking/${car.id}?${query}`}>
-                  {t("details.bookThisCar")}
-                </Link>
-              ) : (
-                t("details.unavailable")
-              )}
-            </Button>
-          ) : (
+          <DateRangeSelector period={period} onChange={setPeriod} />
+          <QuoteSummary {...summary} />
+          {summary.quote ? (
             <Button asChild>
-              <Link to={`/login?next=${encodeURIComponent(`/booking/${car.id}?${query}`)}`}>
-                {t("details.signInToBook")}
+              <Link to={user ? bookingPath : `/login?next=${encodeURIComponent(bookingPath)}`}>
+                {bookLabel}
               </Link>
             </Button>
+          ) : (
+            <Button disabled>{bookLabel}</Button>
           )}
           <small>{t("details.pricingNote")}</small>
         </aside>
@@ -362,7 +297,7 @@ export default function Details() {
               <h2>{t("details.alsoLikeTitle")}</h2>
             </div>
           </div>
-          <CarGrid cars={related} />
+          <CarGrid cars={related} query={`?${query}`} />
         </section>
       )}
     </div>

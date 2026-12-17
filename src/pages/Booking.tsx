@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
-import type { Booking, BookingQuote, Car, RentalPeriod } from "../types";
+import type { Booking, Car } from "../types";
 import { useApp } from "../context/AppContext";
 import { carService } from "../services/carService";
 import { bookingService } from "../services/bookingService";
 import { useI18n } from "../i18n";
-import {
-  defaultPeriod,
-  formatAlmatyDateTime,
-  money,
-  validateDates,
-} from "../utils/rental";
+import { formatAlmatyDateTime, money } from "../utils/rental";
+import { useRentalQuote } from "./useRentalQuote";
 import {
   DateRangeSelector,
   ErrorState,
@@ -33,17 +29,9 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  const [period, setPeriod] = useState({
-    start: params.get("start") || defaultPeriod().start,
-    end: params.get("end") || defaultPeriod().end,
-  });
+  const { period, setPeriod, summary } = useRentalQuote(car?.id, params);
   const [locationId, setLocationId] = useState(params.get("locationId") || "");
   const [accepted, setAccepted] = useState(false);
-  const [quoteResult, setQuoteResult] = useState<{
-    key: string;
-    quote: BookingQuote | null;
-    error: string | null;
-  } | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
@@ -70,47 +58,6 @@ export default function BookingPage() {
       active = false;
     };
   }, [carId, invalidId]);
-
-  const dateProblemKey = validateDates(period);
-  const quoteKey = car ? `${car.id}:${period.start}:${period.end}` : "";
-  const matchingQuote = quoteResult?.key === quoteKey ? quoteResult : null;
-  const quoteLoading = !!car && !dateProblemKey && !matchingQuote;
-
-  useEffect(() => {
-    if (!car || dateProblemKey) return;
-    let active = true;
-    const key = `${car.id}:${period.start}:${period.end}`;
-    bookingService
-      .quote(car.id, period)
-      .then((q) => {
-        if (!active) return;
-        setQuoteResult({ key, quote: q, error: null });
-      })
-      .catch((err) => {
-        if (!active) return;
-        setQuoteResult({
-          key,
-          quote: null,
-          error: err instanceof Error ? err.message : null,
-        });
-      });
-    return () => {
-      active = false;
-    };
-  }, [car, period, dateProblemKey]);
-
-  const effectiveQuote = dateProblemKey ? null : (matchingQuote?.quote ?? null);
-  const effectiveQuoteError = dateProblemKey
-    ? t(dateProblemKey)
-    : matchingQuote && !matchingQuote.quote
-      ? (matchingQuote.error ?? t("error.generic"))
-      : "";
-  const quoteReady = !quoteLoading && !!effectiveQuote && !effectiveQuoteError;
-
-  function handlePeriodChange(nextPeriod: RentalPeriod) {
-    setQuoteResult(null);
-    setPeriod(nextPeriod);
-  }
 
   if (loading && !invalidId) {
     return (
@@ -159,11 +106,7 @@ export default function BookingPage() {
           className="form-card"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (dateProblemKey) {
-              setError(t(dateProblemKey));
-              return;
-            }
-            if (!quoteReady) return;
+            if (!summary.quote || submitting) return;
             if (!accepted) {
               setError(t("error.acceptTerms"));
               return;
@@ -186,7 +129,7 @@ export default function BookingPage() {
           }}
         >
           <h2>{t("booking.periodTitle")}</h2>
-          <DateRangeSelector period={period} onChange={handlePeriodChange} />
+          <DateRangeSelector period={period} onChange={setPeriod} />
           {locations.length > 0 && (
             <div className="form-grid">
               <label>
@@ -226,7 +169,7 @@ export default function BookingPage() {
               {error}
             </p>
           )}
-          <Button type="submit" disabled={submitting || !quoteReady}>
+          <Button type="submit" disabled={submitting || !summary.quote}>
             {submitting ? t("booking.submitting") : t("booking.confirmCta")}
           </Button>
         </form>
@@ -244,11 +187,7 @@ export default function BookingPage() {
               {car.year} · {transmissionLabel(car.transmission)} ·{" "}
               {t("catalog.seats", { count: car.seats })}
             </p>
-            <QuoteSummary
-              quote={effectiveQuote}
-              loading={quoteLoading}
-              error={effectiveQuoteError}
-            />
+            <QuoteSummary {...summary} />
           </div>
         </aside>
       </div>

@@ -3,6 +3,7 @@ import {
   canCustomerCancel,
   canTransition,
   formatAlmatyDateTime,
+  localDate,
   money,
   toAlmatyIso,
   validateDates,
@@ -10,6 +11,13 @@ import {
 import { mapCar, mapSearch, toCarPayload } from "../services/mappers";
 
 describe("Almaty date conversion and validation", () => {
+  it("uses the Almaty calendar day across midnight and year boundaries", () => {
+    const midnight = Date.parse("2026-12-31T19:00:00Z");
+    expect(localDate(0, midnight - 1)).toBe("2026-12-31");
+    expect(localDate(0, midnight)).toBe("2027-01-01");
+    expect(localDate(1, midnight)).toBe("2027-01-02");
+  });
+
   it("appends explicit +05:00 offset to naive datetime-local values", () => {
     expect(toAlmatyIso("2030-01-01T10:00")).toBe("2030-01-01T10:00:00+05:00");
     expect(toAlmatyIso("2030-01-01T10:00:00+05:00")).toBe(

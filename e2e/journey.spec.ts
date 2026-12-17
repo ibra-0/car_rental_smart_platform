@@ -407,6 +407,22 @@ test("multilanguage switching, global search, customer booking, and RBAC admin p
   await expect(page.getByText("alex@example.com")).toBeVisible();
 });
 
+test("busy dates do not offer a booking to guests", async ({ page }) => {
+  await installApiHarness(page);
+  await page.route("**/api/v1/bookings/quote", (route) =>
+    route.fulfill({ status: 409 }),
+  );
+  await page.goto("/cars/1");
+  await expect(page.getByRole("alert")).toContainText("unavailable");
+  await expect(page.getByText("Available", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in to book" })).toHaveCount(0);
+  await page.unroute("**/api/v1/bookings/quote");
+  const end = page.getByLabel("Return date & time");
+  await end.fill((await end.inputValue()).slice(0, 10) + "T12:00");
+  await expect(page.getByRole("link", { name: "Sign in to book" })).toBeVisible();
+  await expect(page.getByText("Available", { exact: true })).toBeVisible();
+});
+
 test("quote loading replaces stale prices and blocks booking", async ({ page }) => {
   await installApiHarness(page);
   await page.route("**/api/v1/bookings/quote", async (route) => {
