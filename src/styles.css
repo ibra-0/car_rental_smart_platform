@@ -244,6 +244,9 @@ header {
   height: 2px;
 }
 .tiny-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 0.65rem;
   padding: 3px 5px;
   background: #fceade;
@@ -1462,12 +1465,19 @@ input:read-only {
   font-size: 0.8rem;
   margin-bottom: 18px;
 }
-.profile-card .button {
-  margin-top: 20px;
+.dashboard-layout > section > .row,
+.dashboard-layout .form-card > .row,
+.dashboard-layout .notification-item,
+.booking-card-body > .row {
+  flex-wrap: wrap;
+}
+.dashboard-nav .button {
+  padding-inline: 12px;
 }
 .tabs {
   display: flex;
-  gap: 26px;
+  flex-wrap: wrap;
+  gap: 0 26px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 25px;
 }
@@ -1744,6 +1754,7 @@ td select {
 }
 .table-vehicle {
   display: flex;
+  min-width: max-content;
   align-items: center;
   gap: 12px;
 }
@@ -2162,9 +2173,6 @@ td select {
   }
   .booking-card > img {
     height: 180px;
-  }
-  .booking-card-body > .row:first-child {
-    flex-wrap: wrap;
   }
   .admin-insights {
     grid-template-columns: 1fr;
@@ -2812,7 +2820,7 @@ td select {
     font-size: 0.83rem;
   }
   .dashboard-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 25px;
   }
   .profile-card {
@@ -2832,6 +2840,7 @@ td select {
     font-size: 1.1rem;
   }
   .profile-card p {
+    grid-column: 2;
     font-size: 0.75rem;
   }
   .profile-card > .status {
@@ -2844,20 +2853,13 @@ td select {
     margin: 12px 0;
   }
   .profile-card > .row,
-  .profile-card > .muted,
-  .profile-card > .button {
+  .dashboard-nav {
     grid-column: 1/-1;
     margin: 0;
   }
-  .profile-card > .muted {
-    margin-top: 7px;
-    font-size: 0.7rem;
-  }
-  .profile-card > .button {
-    margin-top: 12px;
-  }
   .tabs {
-    gap: 24px;
+    gap: 0 16px;
+    margin-bottom: 0;
   }
   .tabs button {
     font-size: 0.8rem;

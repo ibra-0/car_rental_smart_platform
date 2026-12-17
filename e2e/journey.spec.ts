@@ -372,6 +372,20 @@ test("multilanguage switching, global search, customer booking, and RBAC admin p
     page.getByRole("heading", { name: "You’re on your way." }),
   ).toBeVisible();
 
+  await page.locator(".confirmation a").click();
+  await expect(page.locator(".booking-card")).toHaveCount(1);
+  for (const width of [375, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const lang of ["RU", "EN"]) {
+      await page.getByRole("button", { name: lang, exact: true }).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.locator(".dashboard-nav button").evaluateAll((buttons) =>
+        buttons.every((button) => button.scrollWidth <= button.clientWidth),
+      )).toBe(true);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   // RBAC check: customer does not see Admin link in navigation
   await expect(
     page.getByRole("navigation").getByRole("link", { name: "Admin" }),
