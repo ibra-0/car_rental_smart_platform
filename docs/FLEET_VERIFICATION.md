@@ -1,5 +1,11 @@
 # Kazakhstan fleet verification — 2 December 2026
 
+## Current API integration — 17 December 2026
+
+The frontend now loads its fleet from the FastAPI service. Its demo seed contains 12 vehicles and assigns the same Unsplash image URL to every record. The frontend DTO mapper replaces that exact seed URL with a matching local licensed reference for each seeded model, including Nissan X-Trail. Custom image URLs pass through unchanged. This fix affects frontend display only and does not update backend records.
+
+The 24-vehicle local demo catalog below documents the earlier frontend version. It is not the source of the current API catalog, which contains the 12 backend-seeded vehicles.
+
 ## Delivered catalog
 
 The frontend now starts with 24 distinct vehicles: 6 Economy, 6 Comfort, 8 SUV and 4 Premium. Every model has explicit configuration data, an individual English description and a local licensed photograph of the matching model, generation and body style. The Chevrolet Onix uses the regional 1.2-litre turbo configuration. Source photography illustrates the generation; paint, market specification and trim can differ from the selected demo configuration.

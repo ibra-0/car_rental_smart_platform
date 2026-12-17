@@ -2,7 +2,7 @@
 
 ## Model-specific demo fleet
 
-The 24 fleet photographs are local, licensed reference images of the named model, generation and body style. They do not depict an actual rental fleet. Paint, market specification and trim can differ from the explicitly selected demo configuration. Prices are fictional KZT examples, not verified market offers.
+The 25 fleet photographs are local, licensed reference images of the named model, generation and body style. They do not depict an actual rental fleet. Paint, market specification and trim can differ from the explicitly selected demo configuration. Prices are fictional KZT examples, not verified market offers.
 
 Full attribution (photographer, source file, original licence and changes) ships with the application in [`public/photo-credits.html`](../public/photo-credits.html), linked from the footer. Each Creative Commons image retains its original licence, including share-alike terms where applicable. No manufacturer sponsorship is implied.
 
@@ -38,9 +38,10 @@ The year below is the selected demo vehicle year within the pictured generation,
 | 22  | Chery Tiggo 7 Pro, 2024       | T1E SUV (not Pro Max)               | Automatic, Petrol, 5 seats | `/images/fleet/tiggo-7-pro.jpg`      | [MoCars](https://commons.wikimedia.org/wiki/File:2024_Chery_Tiggo_7_Pro_1.5_Premium_in_Ruby_Red.jpg) / [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en)                      |
 | 23  | Haval Dargo, 2022             | B06 SUV                             | Automatic, Petrol, 5 seats | `/images/fleet/haval-dargo.jpg`      | [Matti Blume](<https://commons.wikimedia.org/wiki/File:Haval_Dargo,_Astana_(P1190647).jpg>) / [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.en)                        |
 | 24  | Lexus RX, 2016                | AL20 SUV, before facelift           | Automatic, Petrol, 5 seats | `/images/fleet/lexus-rx.jpg`         | [SsmIntrigue](https://commons.wikimedia.org/wiki/File:2016_Lexus_RX350,_Front_Left,_04-05-2021.jpg) / [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)                        |
+| 25  | Nissan X-Trail, 2024          | T33 SUV                             | Automatic, Petrol, 5 seats | `/images/fleet/x-trail.jpg`          | [Dinkun Chen](https://commons.wikimedia.org/wiki/File:NISSAN_X-TRAIL_T33_China_%281%29.jpg) / [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)                              |
 
 ## Editorial image
 
 `public/images/hero.jpg` is used only as an editorial road image on the home and authentication pages. Source: [Unsplash image CDN](https://images.unsplash.com/photo-1503376780353-7e6692767b70). The [Unsplash licence](https://unsplash.com/license) permits downloading and using this standard (not Unsplash+) image subject to its restrictions. It is optimized to 1800 px wide. It does not identify any vehicle in the catalog.
 
-All assets are served locally; no external image request is required at runtime. Original IDs 1–12 and their daily rates remain stable. The catalog upgrade keeps browser-specific rates, availability, custom vehicles and existing booking metadata; the old fleet storage remains available as a backup. New edits use `driverent-cars-v2`.
+All assets are served locally; no external image request is required at runtime. The backend demo seed currently gives every vehicle the same Unsplash photo URL. The frontend DTO mapper recognizes that exact seed URL and uses the local model reference for the 12 seeded models. Other image URLs from the API pass through unchanged, so custom fleet photos continue to work. This is display mapping only and does not modify backend records.

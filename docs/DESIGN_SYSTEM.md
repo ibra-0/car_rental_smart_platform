@@ -39,7 +39,7 @@ Breakpoints: 700px, 900px, 1190px, and 1600px. Fleet cards move from three/two c
 
 ## Motion and imagery
 
-Use short color/hover feedback and a restrained image zoom on hover; no auto-playing motion. Respect `prefers-reduced-motion`. Hero image is eager and priority-loaded. Cards load lazily. All photography is stored locally: 24 model-specific fleet images are optimized to at most 960px (about 4.2 MB combined), with a separate 1800px editorial hero. See `ASSETS.md` for licensing and limitations.
+Use short color/hover feedback and a restrained image zoom on hover; no auto-playing motion. Respect `prefers-reduced-motion`. Hero image is eager and priority-loaded. Cards load lazily. All photography is stored locally: 25 model-specific fleet images are optimized to at most 960px (about 4.2 MB combined), with a separate 1800px editorial hero. See `ASSETS.md` for licensing and limitations.
 
 ## References
 

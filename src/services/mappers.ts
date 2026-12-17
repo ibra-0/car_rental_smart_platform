@@ -129,6 +129,30 @@ export interface PageDto<T> {
   offset: number;
 }
 
+const seededDemoImageUrl =
+  "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=1200";
+
+const seededDemoImages: Record<string, string> = {
+  "hyundai accent": "/images/fleet/accent.jpg",
+  "kia rio": "/images/fleet/rio.jpg",
+  "chevrolet cobalt": "/images/fleet/cobalt.jpg",
+  "volkswagen polo": "/images/fleet/polo.jpg",
+  "toyota camry": "/images/fleet/camry.jpg",
+  "hyundai sonata": "/images/fleet/sonata.jpg",
+  "kia k5": "/images/fleet/kia-k5.jpg",
+  "skoda octavia": "/images/fleet/octavia.jpg",
+  "toyota rav4": "/images/fleet/rav4.jpg",
+  "hyundai tucson": "/images/fleet/tucson.jpg",
+  "kia sportage": "/images/fleet/sportage.jpg",
+  "nissan x-trail": "/images/fleet/x-trail.jpg",
+};
+
+function mapCarImage(brand: string, model: string, imageUrl: string) {
+  if (imageUrl !== seededDemoImageUrl) return imageUrl;
+  const key = `${brand} ${model}`.trim().toLowerCase();
+  return seededDemoImages[key] ?? imageUrl;
+}
+
 export const mapUser = (dto: UserDto): User => ({
   id: dto.id,
   name: dto.name,
@@ -147,7 +171,7 @@ export const mapCar = (dto: CarDto): Car => ({
   transmission: dto.transmission,
   seats: dto.seats,
   description: dto.description,
-  imageUrl: dto.image_url,
+  imageUrl: mapCarImage(dto.brand, dto.model, dto.image_url),
   hourlyPrice: dto.hourly_price,
   dailyPrice: dto.daily_price,
   isActive: dto.is_active,

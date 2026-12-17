@@ -93,6 +93,64 @@ describe("DTO mappers and currency", () => {
     });
   });
 
+  it("replaces the shared seed photo with the matching local reference", () => {
+    const seededImage =
+      "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=1200";
+    const demoCars: [string, string, string][] = [
+      ["Hyundai", "Accent", "/images/fleet/accent.jpg"],
+      ["Kia", "Rio", "/images/fleet/rio.jpg"],
+      ["Chevrolet", "Cobalt", "/images/fleet/cobalt.jpg"],
+      ["Volkswagen", "Polo", "/images/fleet/polo.jpg"],
+      ["Toyota", "Camry", "/images/fleet/camry.jpg"],
+      ["Hyundai", "Sonata", "/images/fleet/sonata.jpg"],
+      ["Kia", "K5", "/images/fleet/kia-k5.jpg"],
+      ["Skoda", "Octavia", "/images/fleet/octavia.jpg"],
+      ["Toyota", "RAV4", "/images/fleet/rav4.jpg"],
+      ["Hyundai", "Tucson", "/images/fleet/tucson.jpg"],
+      ["Kia", "Sportage", "/images/fleet/sportage.jpg"],
+      ["Nissan", "X-Trail", "/images/fleet/x-trail.jpg"],
+    ];
+
+    for (const [brand, model, expectedImage] of demoCars) {
+      expect(
+        mapCar({
+          id: 1,
+          brand,
+          model,
+          year: 2024,
+          car_class: "comfort",
+          transmission: "automatic",
+          seats: 5,
+          description: "Demo vehicle",
+          image_url: seededImage,
+          hourly_price: 1000,
+          daily_price: 10000,
+          is_active: true,
+        }).imageUrl,
+      ).toBe(expectedImage);
+    }
+  });
+
+  it("preserves custom vehicle image URLs", () => {
+    const customImage = "https://example.com/custom-camry.jpg";
+    expect(
+      mapCar({
+        id: 1,
+        brand: "Toyota",
+        model: "Camry",
+        year: 2024,
+        car_class: "comfort",
+        transmission: "automatic",
+        seats: 5,
+        description: "Custom vehicle",
+        image_url: customImage,
+        hourly_price: 1000,
+        daily_price: 10000,
+        is_active: true,
+      }).imageUrl,
+    ).toBe(customImage);
+  });
+
   it("maps multi-entity search payloads", () => {
     const result = mapSearch({
       query: "almaty",
