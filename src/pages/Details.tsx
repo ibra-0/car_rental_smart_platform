@@ -8,7 +8,7 @@ import {
   ChevronLeft,
   Star,
 } from "lucide-react";
-import type { BookingQuote, Car, Review } from "../types";
+import type { BookingQuote, Car, RentalPeriod, Review } from "../types";
 import { useApp } from "../context/AppContext";
 import { carService } from "../services/carService";
 import { bookingService } from "../services/bookingService";
@@ -47,9 +47,11 @@ export default function Details() {
     start: params.get("start") || defaultPeriod().start,
     end: params.get("end") || defaultPeriod().end,
   });
-  const [quote, setQuote] = useState<BookingQuote | null>(null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
-  const [quoteError, setQuoteError] = useState("");
+  const [quoteResult, setQuoteResult] = useState<{
+    key: string;
+    quote: BookingQuote | null;
+    error: string | null;
+  } | null>(null);
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [avgRating, setAvgRating] = useState<number | null>(null);
@@ -91,32 +93,44 @@ export default function Details() {
   }, [carId, invalidId]);
 
   const dateProblemKey = validateDates(period);
+  const quoteKey = car ? `${car.id}:${period.start}:${period.end}` : "";
+  const matchingQuote = quoteResult?.key === quoteKey ? quoteResult : null;
+  const quoteLoading = !!car && !dateProblemKey && !matchingQuote;
 
   useEffect(() => {
     if (!car || dateProblemKey) return;
     let active = true;
+    const key = `${car.id}:${period.start}:${period.end}`;
     bookingService
       .quote(car.id, period)
       .then((q) => {
         if (!active) return;
-        setQuote(q);
-        setQuoteError("");
+        setQuoteResult({ key, quote: q, error: null });
       })
       .catch((err) => {
         if (!active) return;
-        setQuote(null);
-        setQuoteError(err instanceof Error ? err.message : t("error.generic"));
-      })
-      .finally(() => {
-        if (active) setQuoteLoading(false);
+        setQuoteResult({
+          key,
+          quote: null,
+          error: err instanceof Error ? err.message : null,
+        });
       });
     return () => {
       active = false;
     };
-  }, [car, period, dateProblemKey, t]);
+  }, [car, period, dateProblemKey]);
 
-  const effectiveQuote = dateProblemKey ? null : quote;
-  const effectiveQuoteError = dateProblemKey ? t(dateProblemKey) : quoteError;
+  const effectiveQuote = dateProblemKey ? null : (matchingQuote?.quote ?? null);
+  const effectiveQuoteError = dateProblemKey
+    ? t(dateProblemKey)
+    : matchingQuote && !matchingQuote.quote
+      ? (matchingQuote.error ?? t("error.generic"))
+      : "";
+
+  function handlePeriodChange(nextPeriod: RentalPeriod) {
+    setQuoteResult(null);
+    setPeriod(nextPeriod);
+  }
 
   async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -314,7 +328,7 @@ export default function Details() {
             <span className="discount-badge">{t("details.monthlyBadge")}</span>
           </div>
           <p>{t("details.panelSubtitle")}</p>
-          <DateRangeSelector period={period} onChange={setPeriod} />
+          <DateRangeSelector period={period} onChange={handlePeriodChange} />
           <QuoteSummary
             quote={effectiveQuote}
             loading={quoteLoading}

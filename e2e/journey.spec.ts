@@ -383,6 +383,48 @@ test("multilanguage switching, global search, customer booking, and RBAC admin p
   await expect(page.getByText("alex@example.com")).toBeVisible();
 });
 
+test("quote loading replaces stale prices and blocks booking", async ({ page }) => {
+  await installApiHarness(page);
+  await page.route("**/api/v1/bookings/quote", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fallback();
+  });
+
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("alex@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("password123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Good to see you, Alex." }),
+  ).toBeVisible();
+
+  const quoteLoading = page.getByText("Calculating live quote…");
+  const bookLink = page.getByRole("link", { name: "Book this car" });
+  await page.getByRole("link", { name: "Explore cars" }).first().click();
+  await page.getByRole("link", { name: "View details" }).first().click();
+  await expect(quoteLoading).toBeVisible();
+  await expect(bookLink).toHaveCount(0);
+  await expect(page.locator(".price-total")).toContainText("75,000");
+  await expect(bookLink).toBeVisible();
+
+  const pickupInput = page.getByLabel("Pickup date & time");
+  const [pickupDate, pickupTime] = (await pickupInput.inputValue()).split("T");
+  const nextHour = String(Number(pickupTime.slice(0, 2)) + 1).padStart(2, "0");
+  await pickupInput.fill(`${pickupDate}T${nextHour}:${pickupTime.slice(3)}`);
+  await expect(quoteLoading).toBeVisible();
+  await expect(page.locator(".price-total")).toHaveCount(0);
+  await expect(bookLink).toHaveCount(0);
+  await expect(page.locator(".price-total")).toContainText("75,000");
+  await expect(bookLink).toBeVisible();
+
+  await bookLink.click();
+  const confirmButton = page.getByRole("button", { name: "Confirm booking" });
+  await expect(quoteLoading).toBeVisible();
+  await expect(confirmButton).toBeDisabled();
+  await expect(page.locator(".price-total")).toContainText("75,000");
+  await expect(confirmButton).toBeEnabled();
+});
+
 test("responsive layouts have no horizontal overflow", async ({ page }) => {
   await installApiHarness(page);
   for (const width of [375, 768, 1024, 1440]) {

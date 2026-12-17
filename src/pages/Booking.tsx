@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
-import type { Booking, BookingQuote, Car } from "../types";
+import type { Booking, BookingQuote, Car, RentalPeriod } from "../types";
 import { useApp } from "../context/AppContext";
 import { carService } from "../services/carService";
 import { bookingService } from "../services/bookingService";
@@ -39,9 +39,11 @@ export default function BookingPage() {
   });
   const [locationId, setLocationId] = useState(params.get("locationId") || "");
   const [accepted, setAccepted] = useState(false);
-  const [quote, setQuote] = useState<BookingQuote | null>(null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
-  const [quoteError, setQuoteError] = useState("");
+  const [quoteResult, setQuoteResult] = useState<{
+    key: string;
+    quote: BookingQuote | null;
+    error: string | null;
+  } | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
@@ -70,32 +72,45 @@ export default function BookingPage() {
   }, [carId, invalidId]);
 
   const dateProblemKey = validateDates(period);
+  const quoteKey = car ? `${car.id}:${period.start}:${period.end}` : "";
+  const matchingQuote = quoteResult?.key === quoteKey ? quoteResult : null;
+  const quoteLoading = !!car && !dateProblemKey && !matchingQuote;
 
   useEffect(() => {
     if (!car || dateProblemKey) return;
     let active = true;
+    const key = `${car.id}:${period.start}:${period.end}`;
     bookingService
       .quote(car.id, period)
       .then((q) => {
         if (!active) return;
-        setQuote(q);
-        setQuoteError("");
+        setQuoteResult({ key, quote: q, error: null });
       })
       .catch((err) => {
         if (!active) return;
-        setQuote(null);
-        setQuoteError(err instanceof Error ? err.message : t("error.generic"));
-      })
-      .finally(() => {
-        if (active) setQuoteLoading(false);
+        setQuoteResult({
+          key,
+          quote: null,
+          error: err instanceof Error ? err.message : null,
+        });
       });
     return () => {
       active = false;
     };
-  }, [car, period, dateProblemKey, t]);
+  }, [car, period, dateProblemKey]);
 
-  const effectiveQuote = dateProblemKey ? null : quote;
-  const effectiveQuoteError = dateProblemKey ? t(dateProblemKey) : quoteError;
+  const effectiveQuote = dateProblemKey ? null : (matchingQuote?.quote ?? null);
+  const effectiveQuoteError = dateProblemKey
+    ? t(dateProblemKey)
+    : matchingQuote && !matchingQuote.quote
+      ? (matchingQuote.error ?? t("error.generic"))
+      : "";
+  const quoteReady = !quoteLoading && !!effectiveQuote && !effectiveQuoteError;
+
+  function handlePeriodChange(nextPeriod: RentalPeriod) {
+    setQuoteResult(null);
+    setPeriod(nextPeriod);
+  }
 
   if (loading && !invalidId) {
     return (
@@ -148,6 +163,7 @@ export default function BookingPage() {
               setError(t(dateProblemKey));
               return;
             }
+            if (!quoteReady) return;
             if (!accepted) {
               setError(t("error.acceptTerms"));
               return;
@@ -170,7 +186,7 @@ export default function BookingPage() {
           }}
         >
           <h2>{t("booking.periodTitle")}</h2>
-          <DateRangeSelector period={period} onChange={setPeriod} />
+          <DateRangeSelector period={period} onChange={handlePeriodChange} />
           {locations.length > 0 && (
             <div className="form-grid">
               <label>
@@ -210,7 +226,7 @@ export default function BookingPage() {
               {error}
             </p>
           )}
-          <Button type="submit" disabled={submitting || !!effectiveQuoteError}>
+          <Button type="submit" disabled={submitting || !quoteReady}>
             {submitting ? t("booking.submitting") : t("booking.confirmCta")}
           </Button>
         </form>
