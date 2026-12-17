@@ -460,8 +460,25 @@ test("home reports catalog API errors instead of hiding them", async ({ page }) 
   });
 
   await page.goto("/");
-  await expect(page.getByRole("alert")).toContainText("Catalog unavailable");
+  await expect(page.getByRole("alert")).toContainText("Could not load the catalog");
   await expect(page.locator(".car-grid")).toHaveCount(0);
+});
+
+test("failed filters hide stale cars and recover on a new search", async ({ page }) => {
+  await installApiHarness(page);
+  await page.goto("/cars");
+  await expect(page.locator(".car-card")).toHaveCount(2);
+  await page.route(/\/api\/v1\/cars\?.*q=missing/, (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  const search = page.getByLabel("Search vehicles");
+  await search.fill("missing");
+  await expect(page.getByRole("alert")).toContainText("Could not load the catalog");
+  await expect(page.locator(".car-card")).toHaveCount(0);
+  await expect(page.locator(".empty-state")).toHaveCount(0);
+  await search.fill("Accent");
+  await expect(page.locator(".car-card")).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("seeded car photos match the catalog and detail pages", async ({

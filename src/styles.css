@@ -3237,6 +3237,14 @@ td select {
   }
 }
 @media (max-width: 520px) {
+  .catalog-toolbar .sort-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .catalog-toolbar {
+    align-items: end;
+  }
   .header-inner {
     gap: 8px;
   }

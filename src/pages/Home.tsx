@@ -20,7 +20,7 @@ export default function Home() {
   const { t } = useI18n();
   const [cars, setCars] = useState<Car[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -29,11 +29,8 @@ export default function Home() {
       .then((page) => {
         if (active) setCars(page.items);
       })
-      .catch((err) => {
-        if (active) {
-          setCars([]);
-          setError(err instanceof Error ? err.message : t("error.generic"));
-        }
+      .catch(() => {
+        if (active) setFailed(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -41,7 +38,7 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, []);
 
   const categories: { id: CarClass; name: string; copy: string }[] = [
     { id: "economy", name: t("class.economy"), copy: t("home.catEconomyCopy") },
@@ -101,14 +98,18 @@ export default function Home() {
           <div className="loading" role="status">
             {t("app.loading")}
           </div>
-        ) : error ? (
+        ) : failed ? (
           <p className="error" role="alert">
-            {error}
+            {t("error.catalog")}
           </p>
+        ) : cars.length ? (
+          <>
+            <CarGrid cars={cars.slice(0, 3)} />
+            <p className="photo-note">{t("home.photoNote")}</p>
+          </>
         ) : (
-          <CarGrid cars={cars.slice(0, 3)} />
+          <p>{t("error.emptyTitle")}</p>
         )}
-        <p className="photo-note">{t("home.photoNote")}</p>
       </section>
       <section className="categories-section">
         <div className="container">

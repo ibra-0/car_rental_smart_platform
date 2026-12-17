@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import type { Car, Filters } from "../types";
+import type { Car, Filters, PageResult } from "../types";
 import { carService } from "../services/carService";
 import { useI18n } from "../i18n";
 import { CarGrid, EmptyState, PageHeading } from "../components/Common";
@@ -17,16 +17,16 @@ export default function Catalog() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const [mobile, setMobile] = useState(false);
-  const [cars, setCars] = useState<Car[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<{
+    params: URLSearchParams;
+    page: PageResult<Car> | null;
+  }>();
 
   const filters = parseCatalogFilters(params);
   const dateErrorKey =
-    filters.start && filters.end
-      ? validateDates({ start: filters.start, end: filters.end })
+    filters.start || filters.end
+      ? validateDates({ start: filters.start ?? "", end: filters.end ?? "" })
       : "";
 
   useEffect(() => {
@@ -43,33 +43,23 @@ export default function Catalog() {
     };
   }, []);
 
-  const paramsKey = params.toString();
   useEffect(() => {
     if (dateErrorKey) return;
     let active = true;
-    const parsed = parseCatalogFilters(new URLSearchParams(paramsKey));
     carService
-      .list(parsed, 100, 0)
+      .list(parseCatalogFilters(params))
       .then((page) => {
-        if (!active) return;
-        setCars(page.items);
-        setTotal(page.total);
-        setError("");
+        if (active) setResult({ params, page });
       })
-      .catch((err) => {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : t("error.generic"));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+      .catch(() => {
+        if (active) setResult({ params, page: null });
       });
     return () => {
       active = false;
     };
-  }, [paramsKey, dateErrorKey, t]);
+  }, [params, dateErrorKey]);
 
-  const displayedCars = dateErrorKey ? [] : cars;
-  const displayedTotal = dateErrorKey ? 0 : total;
+  const page = result?.params === params ? result.page : undefined;
 
   function update<K extends keyof Filters>(key: K, value: Filters[K]) {
     setParams((current) => updateCatalogParam(current, key, value), {
@@ -122,7 +112,7 @@ export default function Catalog() {
           </select>
         </label>
       </div>
-      {params.get("start") && (
+      {(filters.start || filters.end) && (
         <div className="notice">
           {t("catalog.yourTrip")}: {params.get("start")?.replace("T", " ")} —{" "}
           {params.get("end")?.replace("T", " ")}{" "}
@@ -137,16 +127,6 @@ export default function Catalog() {
             {t("catalog.clearDates")}
           </button>
         </div>
-      )}
-      {dateErrorKey && (
-        <p role="alert" className="error">
-          {t(dateErrorKey)}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
       )}
       <div className="catalog-layout">
         <aside
@@ -212,18 +192,26 @@ export default function Catalog() {
           </div>
         </aside>
         <div>
-          <div className="results-line">
-            <span>{t("catalog.resultsCount", { count: displayedTotal })}</span>
-            <span>{t("catalog.pricesPerDay")}</span>
-          </div>
-          {loading && !dateErrorKey ? (
+          {dateErrorKey || page === null ? (
+            <p role="alert" className="error">
+              {t(dateErrorKey || "error.catalog")}
+            </p>
+          ) : !page ? (
             <div className="loading" role="status">
               {t("app.loading")}
             </div>
-          ) : displayedCars.length ? (
-            <CarGrid cars={displayedCars} query={query} />
           ) : (
-            <EmptyState />
+            <>
+              <div className="results-line">
+                <span>{t("catalog.resultsCount", { count: page.total })}</span>
+                <span>{t("catalog.pricesPerDay")}</span>
+              </div>
+              {page.items.length ? (
+                <CarGrid cars={page.items} query={query} />
+              ) : (
+                <EmptyState />
+              )}
+            </>
           )}
         </div>
       </div>

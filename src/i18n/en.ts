@@ -362,6 +362,7 @@ export const en = {
   "error.forbiddenText": "You do not have administrator permissions to view this page.",
   "error.backHome": "Back to home",
   "error.retry": "Try again",
+  "error.catalog": "Could not load the catalog. Please try again.",
   "error.generic": "Something went wrong. Please try again.",
   "error.invalidDates": "Choose valid pickup and return dates.",
   "error.pastPickup": "Pickup must be in the future.",
