@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = Field(min_length=32)
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    @field_validator("cors_origins")
+    @classmethod
+    def explicit_origins(cls, origins: list[str]) -> list[str]:
+        if "*" in origins:
+            raise ValueError("Credentialed requests require explicit frontend origins")
+        return origins
+
     @field_validator("database_url")
     @classmethod
     def postgresql_url(cls, value: str) -> str:

@@ -67,3 +67,41 @@ def test_create_admin_uses_environment(client, engine, monkeypatch):
     assert response.status_code == 200
     with Session(engine) as db:
         assert db.scalar(select(User)).role == Role.ADMIN
+
+
+def test_browser_session_restores_until_original_expiry_and_logs_out(
+    client, user_headers, monkeypatch
+):
+    client.base_url = "https://testserver"
+    session = "/api/v1/auth/session"
+    cookie = next(c for c in client.cookies.jar if c.name == "driverent_session")
+    assert cookie.secure and cookie.path == session
+    assert cookie.has_nonstandard_attr("HttpOnly")
+    assert cookie.get_nonstandard_attr("SameSite") == "strict"
+    key = get_settings().jwt_secret.get_secret_value()
+    original = jwt.decode(user_headers["Authorization"].split()[1], key, algorithms=["HS256"])
+    monkeypatch.setattr("app.auth.router.time", lambda: original["iat"] + 300)
+    response = client.get(session, headers={"Origin": "http://localhost:5173"})
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["access-control-allow-credentials"] == "true"
+    assert response.json()["expires_in"] == 3300
+    token = response.json()["access_token"]
+    assert jwt.decode(token, key, algorithms=["HS256"])["exp"] == original["exp"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    assert client.delete(session).status_code == 204
+    assert client.get(session).json() is None
+
+
+def test_session_ignores_expired_or_invalid_cookies(client):
+    now = datetime.now(UTC)
+    expired = jwt.encode(
+        {"sub": "1", "aud": "browser-session", "iat": now - timedelta(hours=2), "exp": now},
+        get_settings().jwt_secret.get_secret_value(),
+        algorithm="HS256",
+    )
+    for cookie in [expired, "invalid"]:
+        client.cookies.set("driverent_session", cookie)
+        response = client.get("/api/v1/auth/session")
+        assert response.status_code == 200
+        assert response.json() is None

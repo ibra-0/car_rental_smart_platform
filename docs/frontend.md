@@ -20,7 +20,15 @@ Returns the user with `201`. `POST /auth/login` accepts `email` and `password` a
 Send `Authorization: Bearer <access_token>` for protected requests. `GET /auth/me` returns
 `id`, `name`, `email`, `role`, `created_at`. After a `401`, clear the token and ask the user
 to log in again. The role is `user` or `admin`; hiding admin controls does not replace server authorization.
-Keep the token in React memory for the MVP and ask for login after a page reload.
+Keep the bearer token in memory. Use `credentials: "include"` on login and on the two session
+requests below. Login sets an HttpOnly, SameSite=Strict cookie scoped to `/api/v1/auth/session`.
+Use the same site for the UI and API (locally, use localhost for both). Use HTTPS in production.
+
+- `GET /auth/session` returns the login response with the remaining lifetime, or JSON `null`
+  for a guest. Recheck `GET /auth/me` before rendering protected pages. The original one-hour
+  expiration remains unchanged.
+- `DELETE /auth/session` clears the browser cookie and returns 204. Discard in-memory credentials
+  on logout. Previously issued bearer tokens remain valid until their expiration.
 
 `PATCH /auth/me` updates the authenticated user's name and optional phone. Admin user
 operations are `GET /admin/users` and `PATCH /admin/users/{id}/role`. An administrator

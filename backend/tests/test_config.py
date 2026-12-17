@@ -26,3 +26,13 @@ def test_non_postgresql_database_is_rejected():
 def test_short_signing_secret_is_rejected():
     with pytest.raises(ValidationError):
         Settings(_env_file=None, database_url="postgresql://user@localhost/db", jwt_secret="short")
+
+
+def test_credentialed_cors_requires_explicit_origins():
+    with pytest.raises(ValidationError, match="explicit frontend origins"):
+        Settings(
+            _env_file=None,
+            database_url="postgresql://user@localhost/db",
+            jwt_secret="x" * 32,
+            cors_origins=["*"],
+        )

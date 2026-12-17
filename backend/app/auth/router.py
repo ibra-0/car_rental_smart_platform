@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from time import time
+
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,7 +16,7 @@ from app.auth.schemas import (
     TokenResponse,
     UserResponse,
 )
-from app.auth.security import create_token, password_hash
+from app.auth.security import SESSION_SECONDS, create_token, password_hash, read_session
 from app.common import Page, Pagination
 from app.db import get_db
 
@@ -36,7 +39,9 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)) -> User:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(data: Credentials, db: Session = Depends(get_db)) -> TokenResponse:
+def login(
+    data: Credentials, request: Request, response: Response, db: Session = Depends(get_db)
+) -> TokenResponse:
     user = db.scalar(select(User).where(User.email == data.email))
     if user is None or not password_hash.verify(data.password, user.password_hash):
         raise HTTPException(
@@ -44,7 +49,46 @@ def login(data: Credentials, db: Session = Depends(get_db)) -> TokenResponse:
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return TokenResponse(access_token=create_token(user.id))
+    expires_at = int(time()) + SESSION_SECONDS
+    response.headers["Cache-Control"] = "no-store"
+    response.set_cookie(
+        "driverent_session",
+        create_token(user.id, session=True, expires_at=expires_at),
+        max_age=SESSION_SECONDS,
+        path=request.url_for("restore_session").path,
+        httponly=True,
+        secure=request.url.scheme == "https"
+        or request.url.hostname not in {"localhost", "127.0.0.1"},
+        samesite="strict",
+    )
+    return TokenResponse(access_token=create_token(user.id, expires_at=expires_at))
+
+
+@router.get("/session")
+def restore_session(
+    request: Request, response: Response, db: Session = Depends(get_db)
+) -> TokenResponse | None:
+    response.headers["Cache-Control"] = "no-store"
+    cookie = request.cookies.get("driverent_session")
+    if not cookie:
+        return None
+    try:
+        user_id, expires_at = read_session(cookie)
+    except (jwt.InvalidTokenError, ValueError):
+        return None
+    if db.get(User, user_id) is None:
+        return None
+    return TokenResponse(
+        access_token=create_token(user_id, expires_at=expires_at),
+        expires_in=max(0, expires_at - int(time())),
+    )
+
+
+@router.delete("/session", status_code=204)
+def logout(request: Request, response: Response) -> None:
+    response.delete_cookie(
+        "driverent_session", path=request.url.path, httponly=True, samesite="strict"
+    )
 
 
 @router.get("/me", response_model=UserResponse)

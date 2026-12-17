@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import EmailStr, Field, StringConstraints, field_validator
 
 from app.auth.models import Role
+from app.auth.security import SESSION_SECONDS
 from app.common import InputModel, OutputModel
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -45,4 +46,4 @@ class RoleUpdate(InputModel):
 class TokenResponse(OutputModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
-    expires_in: int = 3600
+    expires_in: int = SESSION_SECONDS
