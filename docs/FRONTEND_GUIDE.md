@@ -12,17 +12,17 @@ Set the frontend API URL in the root `.env`. It must match the exposed API port 
 VITE_API_BASE_URL=http://localhost:8000/api/v1
 ```
 
-For the port 8010 setup shown in the [README](../README.md#local-review-setup), use `http://localhost:8010/api/v1` instead. The client reads `VITE_API_BASE_URL` first, then `VITE_API_URL`, and defaults to `http://localhost:8010/api/v1` if both are unset. If you copied `.env.example`, replace its legacy `/api` value. The frontend does not read `VITE_USE_MOCKS`. Keep secrets out of `VITE_` variables because Vite exposes them to browser code.
+For the port 8010 setup shown in the [README](../README.md#local-review-setup), use `http://localhost:8010/api/v1` instead. The client reads `VITE_API_BASE_URL` first, then `VITE_API_URL`, and defaults to `http://localhost:8000/api/v1` if both are unset. Keep secrets out of `VITE_` variables because Vite exposes them to browser code.
 
 On an initialized local stack:
 
 ```sh
 docker compose up -d --wait db api
 npm ci
-npm run dev -- --host 127.0.0.1
+npm run dev -- --host localhost
 ```
 
-Open the local URL printed by Vite, normally `http://127.0.0.1:5173`. The API's `CORS_ORIGINS` must include the exact frontend origin you open. For CORS, `http://127.0.0.1:5173` and `http://localhost:5173` are distinct origins. Restart Vite after changing the frontend environment. Open `/docs` on the API origin for Swagger or `/openapi.json` for the schema.
+Open the local URL printed by Vite, normally `http://localhost:5173`. The API's `CORS_ORIGINS` must include the exact frontend origin you open. For CORS, `http://127.0.0.1:5173` and `http://localhost:5173` are distinct origins. Restart Vite after changing the frontend environment. Open `/docs` on the API origin for Swagger or `/openapi.json` for the schema.
 
 ## Features and routes
 
@@ -63,7 +63,7 @@ npm run build
 npm run test:e2e
 ```
 
-Vitest covers frontend utilities and localization. Playwright uses installed Google Chrome and intercepts API requests with fixtures for its journey and layout tests. To check the running API directly, use `npm run check:api -- http://127.0.0.1:8010` with the local API port. That command creates a fictional account and creates and cancels a booking in the selected local database. To verify the browser integration, open `/cars` and confirm that vehicles from the running API render.
+Vitest covers frontend utilities and localization. Playwright uses installed Google Chrome and intercepts API requests with fixtures for its journey and layout tests. To check the running API directly, use `npm run check:api -- http://127.0.0.1:8000` with the local API port. The check requires both frontend origins listed above in `CORS_ORIGINS`. That command creates a fictional account and creates and cancels a booking in the selected local database. To verify the browser integration, open `/cars` and confirm that vehicles from the running API render.
 
 ## Ownership
 

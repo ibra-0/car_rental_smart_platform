@@ -55,7 +55,7 @@ Run the live HTTP check against the local API:
 npm run check:api -- http://127.0.0.1:8010
 ```
 
-This check creates a fictional local account, creates and cancels a reservation, and verifies authentication, permissions, availability, recommendations and CORS. Credentials remain in process memory. It refuses remote hosts to avoid test writes to a deployed service. It tests the API directly; it does not imply frontend/backend integration. See [the local review](docs/LOCAL_REVIEW.md) for findings.
+The check expects both `http://localhost:5173` and `http://127.0.0.1:5173` in the local API’s `CORS_ORIGINS`. It creates a fictional local account, creates and cancels a reservation, and verifies authentication, permissions, availability, recommendations and CORS. Credentials remain in process memory. It refuses remote hosts to avoid test writes to a deployed service. It tests the API directly; it does not imply frontend/backend integration. See [the local review](docs/LOCAL_REVIEW.md) for findings.
 
 ## Backend
 
@@ -71,7 +71,7 @@ The backend deployment blueprint describes paid resources. Synchronizing this re
 
 ## Integration status
 
-The async services in `src/services` use a shared API client. It reads `VITE_API_BASE_URL` first, then `VITE_API_URL`, and defaults to `http://localhost:8010/api/v1`. For Compose's default API port, set `VITE_API_BASE_URL=http://localhost:8000/api/v1`. When starting from `.env.example`, replace the legacy `/api` placeholder with an API URL that includes `/api/v1`. The app does not read `VITE_USE_MOCKS`. Keep secrets out of `VITE_` variables because they are included in the browser bundle.
+The async services in `src/services` use a shared API client. It reads `VITE_API_BASE_URL` first, then `VITE_API_URL`, and defaults to `http://localhost:8000/api/v1` to match Compose. Include `/api/v1` in any override. Keep secrets out of `VITE_` variables because they are included in the browser bundle.
 
 Registration and sign-in use the FastAPI auth endpoints. The browser keeps the bearer token in memory, so a page reload requires signing in again. Booking records and fleet changes are stored by the backend. Real payments are outside project scope.
 
