@@ -43,7 +43,8 @@ The catalog comes from the API, so its contents depend on the database in use. V
 ## Architecture and data handling
 
 - `src/services/api.ts` provides the shared HTTP client. The services build requests and use `src/services/mappers.ts` to convert API payloads into the frontend types in `src/types`.
-- `src/context/AppContext.tsx` coordinates the signed-in user, pickup locations and notification count. Login gets a bearer token from the API and loads the user profile. Logout or an authenticated request returning HTTP 401 clears the in-memory session. Reloading the page requires signing in again.
+- `src/context/AppContext.tsx` coordinates the signed-in user, pickup locations and notification count. Login gets a bearer token from the API and loads the user profile. On reload, the app checks `GET /auth/session` and loads the current profile before evaluating route permissions. Login and session requests include credentials. A scoped HttpOnly cookie restores sign-in until the original one-hour expiry. Use the same site for the UI and API, such as `localhost` on both ports.
+- Logout clears the cookie via `DELETE /auth/session`. HTTP 401 clears the in-memory token. Login and logout notify other open tabs to reload without sending account data. Use a separate browser profile or private window to demonstrate different accounts simultaneously.
 - Bookings, accounts and fleet records are stored by the backend. The UI keeps the language preference in `localStorage` and does not put credentials, tokens or booking records there. Protected routes guide navigation, and the backend enforces account and administrator permissions.
 - `src/pages` contains route-level screens, `src/components` holds shared UI, and `src/i18n` contains the English and Russian dictionaries. `src/utils` holds frontend validation and formatting helpers.
 

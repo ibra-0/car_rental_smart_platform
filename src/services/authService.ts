@@ -24,9 +24,25 @@ export const authService = {
   async login(email: string, password: string): Promise<string> {
     const data = await apiRequest<LoginResponse>("/auth/login", {
       method: "POST",
+      credentials: "include",
       body: JSON.stringify({ email: email.trim(), password }),
     });
     return data.access_token;
+  },
+
+  async restore(signal: AbortSignal): Promise<string | null> {
+    const data = await apiRequest<LoginResponse | null>("/auth/session", {
+      credentials: "include",
+      signal,
+    });
+    return data?.access_token ?? null;
+  },
+
+  logout(): Promise<void> {
+    return apiRequest<void>("/auth/session", {
+      method: "DELETE",
+      credentials: "include",
+    });
   },
 
   async me(): Promise<User> {

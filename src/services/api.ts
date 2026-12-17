@@ -53,8 +53,9 @@ export async function apiRequest<T>(
   if (init?.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  if (accessToken && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
+  const token = accessToken;
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -62,7 +63,7 @@ export async function apiRequest<T>(
     headers,
   });
 
-  if (response.status === 401 && accessToken) {
+  if (response.status === 401 && token && token === accessToken) {
     accessToken = null;
     unauthorizedHandler?.();
   }

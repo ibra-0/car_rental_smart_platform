@@ -214,7 +214,9 @@ export const en = {
   "auth.newHere": "New to DriveRent?",
   "auth.switchToSignIn": "Sign in",
   "auth.switchToRegister": "Create an account",
-  "auth.securityNote": "Authenticated via JWT Bearer token stored in memory only.",
+  "auth.securityNote": "Sign-in lasts one hour, including after a page reload.",
+  "auth.restoreFailed": "Could not check your session. Check your connection and try again.",
+  "auth.logoutFailed": "Sign-out failed. Reconnect and try again before leaving this device.",
 
   // Dashboard (Profile, Bookings, Notifications)
   "dashboard.eyebrow": "Your DriveRent",

@@ -216,7 +216,9 @@ export const ru: Record<TranslationKey, string> = {
   "auth.newHere": "Впервые в DriveRent?",
   "auth.switchToSignIn": "Войти",
   "auth.switchToRegister": "Создать аккаунт",
-  "auth.securityNote": "Авторизация через JWT Bearer-токен, хранится только в памяти браузера.",
+  "auth.securityNote": "Вход действует один час и сохраняется при обновлении страницы.",
+  "auth.restoreFailed": "Не удалось проверить сессию. Проверьте подключение и повторите попытку.",
+  "auth.logoutFailed": "Выйти из аккаунта не удалось. Проверьте подключение и попробуйте ещё раз перед тем, как оставить устройство.",
 
   // Dashboard (Profile, Bookings, Notifications)
   "dashboard.eyebrow": "Личный кабинет",

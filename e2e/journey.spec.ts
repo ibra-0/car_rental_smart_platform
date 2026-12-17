@@ -101,8 +101,17 @@ function installApiHarness(page: Page) {
         expires_in: 3600,
       });
     }
+    if (path === "/auth/session") {
+      if (method === "DELETE") {
+        currentRole = null;
+        return route.fulfill({ status: 204 });
+      }
+      return json(currentRole ? { access_token: `token-${currentRole}` } : null);
+    }
     if (path === "/auth/me" && method === "GET") {
-      const u = users.find((x) => x.role === currentRole);
+      const u = users.find((x) =>
+        x.role === currentRole && req.headers().authorization === `Bearer token-${x.role}`,
+      );
       return u ? json(u) : json({ detail: "Unauthorized" }, 401);
     }
     if (path === "/auth/me" && method === "PATCH") {
@@ -421,6 +430,54 @@ test("multilanguage switching, global search, customer booking, and RBAC admin p
   await expect(page.getByText("alex@example.com")).toBeVisible();
 });
 
+for (const role of ["admin", "customer"]) {
+  test(`${role} stays signed in after reload and signs out permanently`, async ({ page }) => {
+    await installApiHarness(page);
+    const path = role === "admin" ? "/admin" : "/dashboard";
+    const heading = role === "admin" ? "At a glance." : "Good to see you, Alex.";
+    await page.goto(path);
+    await page.getByLabel("Email address").fill(`${role}@example.com`);
+    await page.getByLabel("Password", { exact: true }).fill("password123");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page).toHaveURL(path);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/login/);
+  });
+}
+
+test("session errors allow retry without losing the requested route", async ({ page }) => {
+  await installApiHarness(page);
+  await page.route("**/api/v1/auth/session", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/admin");
+  await expect(page.getByRole("alert")).toContainText("Could not check your session");
+  await expect(page).toHaveURL("/admin");
+  await page.unroute("**/api/v1/auth/session");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin/);
+});
+
+test("a failed logout can be retried before leaving the account", async ({ page }) => {
+  await installApiHarness(page);
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("alex@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("password123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.route("**/api/v1/auth/session", (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("alert")).toContainText("Sign-out failed");
+  await page.unroute("**/api/v1/auth/session");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login/);
+});
+
 test("finder submits a class and clears results when inputs change", async ({ page }) => {
   await installApiHarness(page);
   await page.goto("/recommendations");
@@ -563,9 +620,9 @@ test("seeded car photos match the catalog and detail pages", async ({
   await detailImage.evaluate((img: HTMLImageElement) => img.decode());
 });
 
-test("responsive layouts have no horizontal overflow", async ({ page }) => {
-  await installApiHarness(page);
-  for (const width of [375, 390, 768, 1024, 1440, 1920]) {
+for (const width of [375, 390, 768, 1024, 1440, 1920]) {
+  test(`responsive layouts have no horizontal overflow at ${width}px`, async ({ page }) => {
+    await installApiHarness(page);
     await page.setViewportSize({ width, height: 900 });
     for (const route of ["/", "/cars", "/cars/1", "/search", "/recommendations", "/login"]) {
       await page.goto(route);
@@ -579,5 +636,5 @@ test("responsive layouts have no horizontal overflow", async ({ page }) => {
         `${route} at ${width}px`,
       ).toBe(true);
     }
-  }
-});
+  });
+}

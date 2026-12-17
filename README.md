@@ -73,7 +73,7 @@ The backend deployment blueprint describes paid resources. Synchronizing this re
 
 The async services in `src/services` use a shared API client. It reads `VITE_API_BASE_URL` first, then `VITE_API_URL`, and defaults to `http://localhost:8000/api/v1` to match Compose. Include `/api/v1` in any override. Keep secrets out of `VITE_` variables because they are included in the browser bundle.
 
-Registration and sign-in use the FastAPI auth endpoints. The browser keeps the bearer token in memory, so a page reload requires signing in again. Booking records and fleet changes are stored by the backend. Real payments are outside project scope.
+Registration and sign-in use the FastAPI auth endpoints. The browser keeps the bearer token in memory and restores sign-in after reload through an HttpOnly cookie. The session expires one hour after login. Serve the frontend and API on the same site, using localhost for both during development. Booking records and fleet changes are stored by the backend. Real payments are outside project scope.
 
 For current endpoints and payloads, use the [backend API handoff](docs/frontend.md) and the running API's `/docs` or `/openapi.json`. The [original API proposal](docs/API_CONTRACT.md) captures the initial design.
 

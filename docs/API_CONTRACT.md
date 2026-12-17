@@ -1,7 +1,7 @@
 # DriveRent API Contract (Frontend ↔ Backend)
 
 Base URL: `VITE_API_BASE_URL` (default local: `http://localhost:8010/api/v1`).
-Authentication: `Authorization: Bearer <access_token>` (stored in React memory only).
+Authentication uses `Authorization: Bearer <access_token>` for API requests. The bearer token stays in React memory. Login also sets a scoped HttpOnly session cookie so the frontend can restore the session after a page reload. The cookie expires with the one-hour bearer token and is sent only to `/api/v1/auth/session`.
 Timestamps: ISO-8601 with explicit timezone offset (`Asia/Almaty`, `+05:00`).
 
 ---

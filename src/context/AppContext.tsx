@@ -7,7 +7,13 @@ import {
   type ReactNode,
 } from "react";
 import type { LocationItem, User } from "../types";
-import { setAccessToken, setUnauthorizedHandler } from "../services/api";
+import {
+  ApiError,
+  setAccessToken,
+  setUnauthorizedHandler,
+} from "../services/api";
+import { useI18n } from "../i18n";
+import { Button } from "../components/ui/Button";
 import { authService } from "../services/authService";
 import {
   locationService,
@@ -27,22 +33,43 @@ interface AppState {
 }
 
 const Context = createContext<AppState | null>(null);
+const sessions = new BroadcastChannel("driverent-session");
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [user, setUser] = useState<User | null>(null);
+  const [restoring, setRestoring] = useState(true);
+  const [sessionError, setSessionError] = useState<
+    "auth.restoreFailed" | "auth.logoutFailed" | null
+  >(null);
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const logout = useCallback(() => {
+  const clearSession = useCallback(() => {
     setAccessToken(null);
     setUser(null);
     setUnreadCount(0);
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(logout);
-    return () => setUnauthorizedHandler(null);
-  }, [logout]);
+    setUnauthorizedHandler(clearSession);
+    sessions.onmessage = () => window.location.reload();
+    return () => {
+      setUnauthorizedHandler(null);
+      sessions.onmessage = null;
+    };
+  }, [clearSession]);
+
+  async function logout() {
+    try {
+      await authService.logout();
+      clearSession();
+      sessions.postMessage("logout");
+      setSessionError(null);
+    } catch {
+      setSessionError("auth.logoutFailed");
+    }
+  }
 
   const refreshLocations = useCallback(async () => {
     try {
@@ -76,18 +103,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  async function login(email: string, password: string): Promise<User> {
-    const token = await authService.login(email, password);
-    setAccessToken(token);
-    try {
-      const me = await authService.me();
-      setUser(me);
-      void refreshUnreadCount();
-      return me;
-    } catch (err) {
-      setAccessToken(null);
-      throw err;
+  const loadProfile = useCallback(
+    async (token: string) => {
+      setAccessToken(token);
+      try {
+        const me = await authService.me();
+        setUser(me);
+        void refreshUnreadCount();
+        return me;
+      } catch (err) {
+        setAccessToken(null);
+        throw err;
+      }
+    },
+    [refreshUnreadCount],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function restore() {
+      try {
+        const token = await authService.restore(signal);
+        if (token && !signal.aborted) await loadProfile(token);
+      } catch (error) {
+        if (
+          !signal.aborted &&
+          !(error instanceof ApiError && error.status === 401)
+        ) {
+          setSessionError("auth.restoreFailed");
+        }
+      } finally {
+        if (!signal.aborted) setRestoring(false);
+      }
     }
+    void restore();
+    return () => controller.abort();
+  }, [loadProfile]);
+
+  async function login(email: string, password: string): Promise<User> {
+    const me = await loadProfile(await authService.login(email, password));
+    sessions.postMessage("login");
+    return me;
   }
 
   async function register(
@@ -103,6 +160,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const updated = await authService.updateProfile(name, phone);
     setUser(updated);
     return updated;
+  }
+
+  if (restoring) {
+    return (
+      <div className="loading" role="status">
+        {t("app.loading")}
+      </div>
+    );
+  }
+
+  if (sessionError) {
+    return (
+      <div className="container page">
+        <p role="alert">{t(sessionError)}</p>
+        <Button
+          onClick={
+            sessionError === "auth.logoutFailed"
+              ? logout
+              : () => window.location.reload()
+          }
+        >
+          {t("error.retry")}
+        </Button>
+      </div>
+    );
   }
 
   return (
