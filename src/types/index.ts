@@ -98,7 +98,7 @@ export interface RecommendationRequest {
   startsAt: string;
   endsAt: string;
   dailyBudget: number;
-  preferredClass: CarClass | "";
+  preferredClass: CarClass;
 }
 
 export interface RecommendationResult {

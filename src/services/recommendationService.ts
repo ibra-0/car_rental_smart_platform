@@ -7,17 +7,14 @@ export const recommendationService = {
   async recommend(
     request: RecommendationRequest,
   ): Promise<RecommendationResult[]> {
-    const body: Record<string, unknown> = {
-      starts_at: toAlmatyIso(request.startsAt),
-      ends_at: toAlmatyIso(request.endsAt),
-      daily_budget: request.dailyBudget,
-    };
-    if (request.preferredClass) {
-      body.preferred_class = request.preferredClass;
-    }
     const items = await apiRequest<RecommendationDto[]>("/recommendations", {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        starts_at: toAlmatyIso(request.startsAt),
+        ends_at: toAlmatyIso(request.endsAt),
+        daily_budget: request.dailyBudget,
+        preferred_class: request.preferredClass,
+      }),
     });
     return items.map(mapRecommendation);
   },

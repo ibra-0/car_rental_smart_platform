@@ -246,7 +246,7 @@ function installApiHarness(page: Page) {
             total_price: 75000,
             currency: "KZT",
           },
-          reasons: ["Within your daily budget"],
+          reasons: ["Within daily budget"],
         },
       ]);
     }
@@ -419,6 +419,23 @@ test("multilanguage switching, global search, customer booking, and RBAC admin p
   );
   await page.getByRole("button", { name: "Users", exact: true }).click();
   await expect(page.getByText("alex@example.com")).toBeVisible();
+});
+
+test("finder submits a class and clears results when inputs change", async ({ page }) => {
+  await installApiHarness(page);
+  await page.goto("/recommendations");
+  const submit = page.getByRole("button", { name: "Find my matches" });
+  const request = page.waitForRequest("**/api/v1/recommendations");
+  await submit.click();
+  expect((await request).postDataJSON().preferred_class).toBe("comfort");
+  const cards = page.locator(".recommendation-card");
+  await expect(cards).toHaveCount(1);
+  await page.getByLabel("Preferred class").selectOption("suv");
+  await expect(cards).toHaveCount(0);
+  await submit.click();
+  await expect(cards).toHaveCount(1);
+  await page.getByLabel("Daily budget (₸)").fill("10000");
+  await expect(cards).toHaveCount(0);
 });
 
 test("busy dates do not offer a booking to guests", async ({ page }) => {

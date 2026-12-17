@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Sparkles, Check, Compass } from "lucide-react";
 import type { CarClass, RecommendationResult, RentalPeriod } from "../types";
 import { recommendationService } from "../services/recommendationService";
-import { useI18n } from "../i18n";
+import { useI18n, type TranslationKey } from "../i18n";
 import { defaultPeriod, money, validateDates } from "../utils/rental";
 import {
   CarCard,
@@ -12,23 +12,40 @@ import {
 } from "../components/Common";
 import { Button } from "../components/ui/Button";
 
+const reasonKeys = new Map<string, TranslationKey>([
+  ["Within daily budget", "finder.withinBudget"],
+  ["Available for the selected dates", "finder.available"],
+  ["Matches preferred class", "finder.matchesClass"],
+  ["Long-term rental discount applied", "finder.discountApplied"],
+]);
+
 export default function Recommendations() {
   const { t } = useI18n();
   const [period, setPeriod] = useState<RentalPeriod>(defaultPeriod);
   const [dailyBudget, setDailyBudget] = useState(35000);
-  const [preferredClass, setPreferredClass] = useState<CarClass | "">("");
+  const [preferredClass, setPreferredClass] = useState<CarClass>("comfort");
   const [results, setResults] = useState<RecommendationResult[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const revision = useRef(0);
+
+  function resetResults() {
+    revision.current++;
+    setResults(null);
+    setError("");
+    setLoading(false);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    resetResults();
+    const submitted = revision.current;
     const dateErrorKey = validateDates(period);
     if (dateErrorKey) {
       setError(t(dateErrorKey));
       return;
     }
-    setError("");
     setLoading(true);
     try {
       const items = await recommendationService.recommend({
@@ -37,11 +54,12 @@ export default function Recommendations() {
         dailyBudget,
         preferredClass,
       });
-      setResults(items);
+      if (revision.current === submitted) setResults(items);
     } catch (err) {
+      if (revision.current !== submitted) return;
       setError(err instanceof Error ? err.message : t("error.generic"));
     } finally {
-      setLoading(false);
+      if (revision.current === submitted) setLoading(false);
     }
   }
 
@@ -55,7 +73,7 @@ export default function Recommendations() {
         text={t("finder.text")}
       />
       <div className="finder-layout">
-        <form className="form-card" onSubmit={handleSubmit}>
+        <form className="form-card" onSubmit={handleSubmit} onChange={resetResults}>
           <div className="row">
             <Sparkles className="accent" />
             <h2>{t("finder.formTitle")}</h2>
@@ -79,10 +97,9 @@ export default function Recommendations() {
               <select
                 value={preferredClass}
                 onChange={(e) =>
-                  setPreferredClass(e.target.value as CarClass | "")
+                  setPreferredClass(e.target.value as CarClass)
                 }
               >
-                <option value="">{t("finder.anyClass")}</option>
                 <option value="economy">{t("class.economy")}</option>
                 <option value="comfort">{t("class.comfort")}</option>
                 <option value="suv">{t("class.suv")}</option>
@@ -132,12 +149,15 @@ export default function Recommendations() {
                       })}
                     </strong>
                     <span className="muted">{t("finder.whyItFits")}</span>
-                    {r.reasons.map((x) => (
-                      <span key={x}>
-                        <Check size={15} />
-                        {x}
-                      </span>
-                    ))}
+                    {r.reasons.map((reason) => {
+                      const key = reasonKeys.get(reason);
+                      return (
+                        <span key={reason}>
+                          <Check size={15} />
+                          {key ? t(key) : reason}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
