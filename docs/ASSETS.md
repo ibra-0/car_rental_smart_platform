@@ -1,3 +1,7 @@
+# DriveRent brand artwork
+
+[DriveRent wordmark](../public/driverent.svg) and [standalone mark](../public/favicon.svg) are original SVG artwork drawn for this project. The orange D contains a winding road. The lettering uses custom paths with no external font or third-party artwork.
+
 # Automotive photography
 
 ## Model-specific demo fleet

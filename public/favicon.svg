@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#c8501f"/><path d="M19 16h11c12 0 19 6 19 16S42 48 30 48H19zm8 7v18h3c7 0 11-3 11-9s-4-9-11-9z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>DriveRent</title>
+  <g fill="#e86a32">
+    <path d="M12 5H37C54 5 64 16 61 33S45 59 28 59H25C29 46 48 41 44 29Q41 18 21 18C33 21 36 27 31 32C24 39 12 41 3 52Z"/>
+    <path d="M3 59Q8 53 15 49H22Q16 54 13 59ZM21 45Q26 42 30 39H34Q30 42.5 26.5 45ZM34 36Q39 31.5 38 28Q40.5 32 36.5 36Z"/>
+  </g>
+</svg>

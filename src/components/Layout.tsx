@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Menu, X, MapPin, CarFront, Globe, Search, Bell } from "lucide-react";
+import { Menu, X, MapPin, Globe, Search, Bell } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useI18n, type Language } from "../i18n";
 import { localDate } from "../utils/rental";
@@ -9,11 +9,7 @@ import { Button } from "./ui/Button";
 export function Logo() {
   return (
     <Link className="logo" to="/" aria-label="DriveRent home">
-      <span className="logo-mark">
-        <CarFront size={23} strokeWidth={2} />
-      </span>
-      Drive<span>Rent</span>
-      <span className="logo-period">.</span>
+      <img src="/driverent.svg" width="166" height="32" alt="DriveRent" />
     </Link>
   );
 }

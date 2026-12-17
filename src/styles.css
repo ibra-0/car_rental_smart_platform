@@ -189,28 +189,13 @@ small {
 }
 .logo {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  font-size: 1.55rem;
-  font-weight: 750;
-  letter-spacing: -0.065em;
-  white-space: nowrap;
+  min-height: 44px;
 }
-.logo > span:not(.logo-mark):not(.logo-period) {
-  font-weight: 450;
-}
-.logo-mark {
-  height: 35px;
-  width: 35px;
-  background: #c8501f;
-  color: #fff;
-  border-radius: 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 9px;
-}
-.logo-period {
-  color: var(--accent);
+.logo img {
+  width: 166px;
+  height: auto;
 }
 header {
   height: 91px;
@@ -1983,12 +1968,8 @@ td select {
     padding: 10px 15px;
     min-height: 42px;
   }
-  .logo {
-    font-size: 1.35rem;
-  }
-  .logo-mark {
-    width: 31px;
-    height: 31px;
+  .logo img {
+    width: 144px;
   }
   .tiny-badge {
     display: none;
@@ -2219,13 +2200,6 @@ td select {
   }
   .header-inner {
     gap: 12px;
-  }
-  .logo {
-    font-size: 1.4rem;
-  }
-  .logo-mark {
-    width: 31px;
-    height: 31px;
   }
   .header-actions {
     gap: 8px;
