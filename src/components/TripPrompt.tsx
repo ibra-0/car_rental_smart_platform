@@ -39,7 +39,6 @@ export function TripPrompt({ searching, error, onSearch, onEdit }: Props) {
         required
         maxLength={500}
         placeholder={t("finder.airportExample")}
-        aria-describedby="trip-privacy"
         onChange={(event) => edit(event.target.value)}
         onKeyDown={(event) => {
           if (
@@ -71,7 +70,6 @@ export function TripPrompt({ searching, error, onSearch, onEdit }: Props) {
           {searching ? t("finder.searching") : t("finder.aiSubmit")}
         </Button>
       </div>
-      <p id="trip-privacy">{t("finder.privacy")}</p>
       {error && (
         <p className="error" role="alert">
           {t(error)}

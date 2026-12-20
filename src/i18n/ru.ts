@@ -257,7 +257,6 @@ export const ru: Record<TranslationKey, string> = {
   "finder.mountainExample": "Завтра в 9 утра еду в горы на три дня. Бюджет до 30 000 ₸ в сутки.",
   "finder.airport": "Из аэропорта",
   "finder.mountains": "В горы",
-  "finder.privacy": "Запрос обрабатывает Gemini. Не указывайте личные данные.",
   "finder.aiSubmit": "Подобрать с ИИ",
   "finder.limit": "До {price} в сутки",
   "finder.busy": "Слишком много запросов. Повторите через минуту.",

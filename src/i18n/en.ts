@@ -255,7 +255,6 @@ export const en = {
   "finder.mountainExample": "I’m driving to the mountains tomorrow at 9 am for three days. Up to 30,000 ₸ per day.",
   "finder.airport": "Airport pickup",
   "finder.mountains": "Mountain trip",
-  "finder.privacy": "Gemini reads your request. Please leave out personal information.",
   "finder.aiSubmit": "Find cars with AI",
   "finder.limit": "Up to {price} per day",
   "finder.busy": "Too many requests. Try again in a minute.",
