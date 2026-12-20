@@ -1515,41 +1515,68 @@ input:read-only {
 }
 .finder-layout {
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: 70px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 28px;
 }
-.finder-layout .form-card > .row {
-  align-items: start;
-  margin-bottom: 25px;
+.finder-layout .form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+.finder-layout .form-card > * {
+  margin: 0;
 }
 .finder-layout h2 {
   margin: 0;
   font-size: 1.5rem;
 }
-.finder-layout .form-card > .button {
-  width: 100%;
+.trip-prompt {
+  background: var(--surface);
 }
-.finder-layout .form-card > small {
-  display: block;
-  margin-top: 15px;
-  font-size: 0.74rem;
+.trip-prompt h2 label {
+  font: inherit;
+  letter-spacing: inherit;
 }
-.finder-explainer {
-  padding: 25px;
+.trip-prompt textarea {
+  flex: 1 0 auto;
+  min-height: 120px;
+  padding: 16px;
+  font-size: 1.05rem;
+  line-height: 1.55;
 }
-.finder-explainer h2 {
-  font-size: 2.7rem;
-  margin: 20px 0;
+.trip-prompt textarea::placeholder {
+  color: #687063;
 }
-.finder-explainer p {
-  margin-bottom: 20px;
-  font-size: 0.94rem;
+.trip-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.compass-symbol {
-  font-size: 100px;
-  line-height: 1;
-  color: #7e8d6b;
+.trip-examples button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  font-size: 0.875rem;
+  background: white;
+  border: 1px solid #dce1d6;
+  border-radius: 24px;
+  min-height: 44px;
+}
+.trip-examples button:hover {
+  border-color: var(--accent);
+}
+#trip-privacy {
+  font-size: 0.875rem;
+  color: #596156;
+}
+#finder-results-title {
+  scroll-margin-top: 65px;
+}
+#finder-results-title:focus-visible {
+  outline: none;
+  border-inline-start: 4px solid var(--accent);
+  padding-inline-start: 12px;
 }
 .match-reasons {
   background: #f1f5eb;
@@ -2172,17 +2199,8 @@ td select {
     font-size: 0.75rem;
   }
   .finder-layout {
-    grid-template-columns: 1.3fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
-  }
-  .finder-explainer {
-    padding: 5px;
-  }
-  .finder-explainer h2 {
-    font-size: 2.1rem;
-  }
-  .finder-explainer p {
-    font-size: 0.85rem;
   }
   .finder-layout .form-grid {
     gap: 15px;
@@ -2859,33 +2877,14 @@ td select {
   .booking-card .button {
     font-size: 0.68rem;
   }
-  .finder-layout {
-    grid-template-columns: 1fr;
-    gap: 25px;
-  }
-  .finder-explainer {
-    display: none;
-  }
-  .finder-layout .form-card .row {
-    gap: 10px;
+  .finder-layout .form-card {
+    gap: 16px;
   }
   .finder-layout h2 {
     font-size: 1.3rem;
   }
-  .finder-layout .form-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 18px 13px;
-  }
-  .finder-layout label {
-    font-size: 0.72rem;
-  }
-  .finder-layout input,
-  .finder-layout select {
-    font-size: 0.78rem;
-    padding-left: 10px;
-  }
-  .finder-layout .form-card > small {
-    font-size: 0.68rem;
+  .trip-examples button {
+    padding: 8px 11px;
   }
   .admin-layout {
     grid-template-columns: 1fr;

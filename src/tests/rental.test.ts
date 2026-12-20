@@ -8,7 +8,7 @@ import {
   toAlmatyIso,
   validateDates,
 } from "../utils/rental";
-import { mapCar, mapSearch, toCarPayload } from "../services/mappers";
+import { mapCar, mapSearch, mapTripFilters, toCarPayload } from "../services/mappers";
 
 describe("Almaty date conversion and validation", () => {
   it("uses the Almaty calendar day across midnight and year boundaries", () => {
@@ -192,5 +192,22 @@ describe("DTO mappers and currency", () => {
     expect(result.locations).toHaveLength(1);
     expect(result.reviews[0].userName).toBe("Amina");
     expect(result.reviews[0].carTitle).toBe("Toyota Camry");
+  });
+});
+
+it("keeps local pickup times and the current daily limit if omitted from a prompt", () => {
+  const trip = mapTripFilters({
+    starts_at: "2030-12-31T23:30:00+05:00",
+    ends_at: "2031-01-02T23:30:00+05:00",
+    preferred_class: "comfort",
+    daily_budget: null,
+    location_id: 2,
+  }, 23800);
+  expect(trip).toEqual({
+    start: "2030-12-31T23:30",
+    end: "2031-01-02T23:30",
+    preferredClass: "comfort",
+    dailyBudget: 23800,
+    locationId: "2",
   });
 });

@@ -94,9 +94,8 @@ export interface Booking {
   user?: Pick<User, "id" | "name" | "email">;
 }
 
-export interface RecommendationRequest {
-  startsAt: string;
-  endsAt: string;
+export interface RecommendationRequest extends RentalPeriod {
+  locationId: string;
   dailyBudget: number;
   preferredClass: CarClass;
 }

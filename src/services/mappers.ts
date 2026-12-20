@@ -11,6 +11,7 @@ import type {
   LocationItem,
   NotificationItem,
   PageResult,
+  RecommendationRequest,
   RecommendationResult,
   Review,
   Role,
@@ -74,6 +75,28 @@ export interface BookingDto extends QuoteDto {
   car: CarDto;
   location?: LocationDto | null;
   user?: { id: number; name: string; email: string };
+}
+
+export interface TripFiltersDto {
+  starts_at: string;
+  ends_at: string;
+  preferred_class: CarClass;
+  daily_budget: number | null;
+  location_id: number | null;
+}
+
+// The extraction endpoint returns wall times in Almaty, independent of browser timezone.
+export function mapTripFilters(
+  dto: TripFiltersDto,
+  dailyBudget: number,
+): RecommendationRequest {
+  return {
+    start: dto.starts_at.slice(0, 16),
+    end: dto.ends_at.slice(0, 16),
+    dailyBudget: dto.daily_budget ?? dailyBudget,
+    preferredClass: dto.preferred_class,
+    locationId: dto.location_id?.toString() ?? "",
+  };
 }
 
 export interface RecommendationDto {

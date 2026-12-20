@@ -638,3 +638,65 @@ for (const width of [375, 390, 768, 1024, 1440, 1920]) {
     }
   });
 }
+
+const extractedTrip = {
+  starts_at: "2099-12-21T12:00:00+05:00",
+  ends_at: "2099-12-23T12:00:00+05:00",
+  preferred_class: "suv",
+  daily_budget: 29500,
+  location_id: 2,
+};
+
+test("trip prompt searches automatically and carries pickup through sign-in to checkout", async ({ page }) => {
+  await installApiHarness(page);
+  await page.route("**/api/v1/locations", (route) =>
+    route.fulfill({ json: ["Airport", "Dostyk Plaza"].map((name, i) => ({
+      id: i + 1, name, address: "Almaty", district: "Medeu",
+      working_hours: "24/7", phone: null, is_active: true,
+    })) }),
+  );
+  await page.route("**/api/v1/recommendations/extract", (route) =>
+    route.fulfill({ json: extractedTrip }),
+  );
+  await page.goto("/recommendations");
+  await expect(page.getByRole("option", { name: "Dostyk Plaza" })).toHaveCount(1);
+  const input = page.getByLabel("Describe your trip");
+  await input.fill("SUV from Dostyk Plaza on December 21 at noon for two days");
+  const search = page.waitForRequest("**/api/v1/recommendations");
+  await input.press("Enter");
+  const { location_id, ...criteria } = extractedTrip;
+  expect((await search).postDataJSON()).toEqual(criteria);
+  await expect(page.getByLabel("Daily budget (₸)")).toHaveValue("29500");
+  await expect(page.getByLabel("Preferred class")).toHaveValue("suv");
+  await page.getByRole("link", { name: "View details" }).first().click();
+  await page.getByRole("link", { name: "Sign in to book" }).click();
+  await page.getByLabel("Email address").fill("alex@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("password123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Pickup location" })).toHaveValue(String(location_id));
+  await expect(page.getByLabel("Pickup date & time")).toHaveValue("2099-12-21T12:00");
+  await expect(page.getByLabel("Return date & time")).toHaveValue("2099-12-23T12:00");
+});
+
+test("manual edits supersede pending extraction and remain usable on quota errors", async ({ page }) => {
+  await installApiHarness(page);
+  const endpoint = "**/api/v1/recommendations/extract";
+  await page.goto("/recommendations");
+  await page.getByRole("button", { name: "Airport pickup" }).click();
+  const submit = page.getByRole("button", { name: "Find cars with AI" });
+  const pending = Promise.withResolvers<import("@playwright/test").Route>();
+  await page.route(endpoint, route => pending.resolve(route), { times: 1 });
+  await submit.click();
+  const route = await pending.promise;
+  const budget = page.getByLabel("Daily budget (₸)");
+  await budget.fill("21000");
+  const finished = page.waitForResponse(endpoint);
+  await route.fulfill({ json: extractedTrip });
+  await finished;
+  await page.route(endpoint, (next) => next.fulfill({ status: 429 }));
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Too many requests");
+  await expect(budget).toHaveValue("21000");
+  await page.getByRole("button", { name: "Find my matches" }).click();
+  await expect(page.locator(".recommendation-card")).toHaveCount(1);
+});
