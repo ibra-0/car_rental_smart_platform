@@ -125,10 +125,10 @@ Poll the user's booking list when needed or add a Refresh button. No WebSocket i
 the API container to enable this optional feature. Gemini receives the trip text,
 local time and active pickup point IDs and names. The endpoint returns
 `starts_at` and `ends_at` in Almaty time, `preferred_class`, and nullable
-`daily_budget` and `location_id`. Keep the current daily limit if omitted.
+`daily_budget` and `location_id`. Pass a null daily budget through to search when the user gives no limit.
 Pass the location to checkout. The fleet is shared across pickup points.
 The API returns 422 for unclear dates or an unknown point, 429 for rate limits,
-and 502 or 503 if extraction is unavailable. Manual search works independently.
+and 502 or 503 if extraction is unavailable. The regular catalog works independently.
 
 `POST /recommendations` is public:
 
@@ -141,7 +141,7 @@ and 502 or 503 if extraction is unavailable. Manual search works independently.
 }
 ```
 
-Returns an array of up to five `{car, quote, reasons}` objects. Budget filters the
+Returns an array of up to five `{car, quote, reasons}` objects. A non-null budget filters the
 advertised daily rate before discounts. Preferred-class matches come first, then lower
 total rental prices, then car ID for consistent ordering. Other classes remain eligible.
 `reasons` contains readable English explanations. An empty array means no matches.

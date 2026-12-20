@@ -9,10 +9,7 @@ import {
 } from "./mappers";
 
 export const recommendationService = {
-  async extract(
-    text: string,
-    dailyBudget: number,
-  ): Promise<RecommendationRequest> {
+  async extract(text: string): Promise<RecommendationRequest> {
     const filters = await apiRequest<TripFiltersDto>(
       "/recommendations/extract",
       {
@@ -20,7 +17,7 @@ export const recommendationService = {
         body: JSON.stringify({ text }),
       },
     );
-    return mapTripFilters(filters, dailyBudget);
+    return mapTripFilters(filters);
   },
 
   async recommend(

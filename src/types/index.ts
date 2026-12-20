@@ -96,7 +96,7 @@ export interface Booking {
 
 export interface RecommendationRequest extends RentalPeriod {
   locationId: string;
-  dailyBudget: number;
+  dailyBudget: number | null;
   preferredClass: CarClass;
 }
 

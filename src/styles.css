@@ -1513,33 +1513,34 @@ input:read-only {
   min-height: 40px;
   padding: 8px 15px;
 }
-.finder-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 28px;
-}
-.finder-layout .form-card {
-  display: flex;
-  flex-direction: column;
-  gap: 21px;
-}
-.finder-layout .form-card > * {
-  margin: 0;
-}
-.finder-layout h2 {
-  margin: 0;
-  font-size: 1.5rem;
+.finder-intro {
+  max-width: 930px;
+  margin-inline: auto;
 }
 .trip-prompt {
+  display: grid;
+  padding: clamp(18px, 3vw, 32px);
+  gap: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
+}
+.trip-prompt h2 {
+  font-size: 1.35rem;
+}
+.prompt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 .trip-prompt h2 label {
   font: inherit;
   letter-spacing: inherit;
 }
 .trip-prompt textarea {
-  flex: 1 0 auto;
-  min-height: 120px;
+  min-height: 110px;
   padding: 16px;
   font-size: 1.05rem;
   line-height: 1.55;
@@ -1982,9 +1983,6 @@ td select {
   .booking-card {
     grid-template-columns: 160px 1fr;
   }
-  .finder-layout {
-    gap: 30px;
-  }
 }
 @media (max-width: 900px) {
   .nav {
@@ -2197,16 +2195,6 @@ td select {
   }
   .admin-content .section-heading p {
     font-size: 0.75rem;
-  }
-  .finder-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-  .finder-layout .form-grid {
-    gap: 15px;
-  }
-  .finder-layout label {
-    font-size: 0.78rem;
   }
 }
 @media (max-width: 700px) {
@@ -2877,11 +2865,8 @@ td select {
   .booking-card .button {
     font-size: 0.68rem;
   }
-  .finder-layout .form-card {
-    gap: 16px;
-  }
-  .finder-layout h2 {
-    font-size: 1.3rem;
+  .prompt-actions .button {
+    width: 100%;
   }
   .trip-examples button {
     padding: 8px 11px;
@@ -3037,9 +3022,6 @@ td select {
   .car-specs {
     font-size: 0.8rem;
   }
-  .finder-layout label {
-    font-size: 0.82rem;
-  }
   .filter-panel label {
     font-size: 0.87rem;
   }
@@ -3068,8 +3050,7 @@ td select {
 .rental-tabs button,
 .car-specs,
 .status,
-.vehicle-form label,
-.finder-layout label {
+.vehicle-form label {
   font-size: 0.875rem;
 }
 .table-card th,

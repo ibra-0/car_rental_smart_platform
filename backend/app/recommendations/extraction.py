@@ -63,7 +63,8 @@ daily_budget is an explicit per-day limit in KZT, otherwise null. Never invent a
 Choose the requested class, otherwise infer economy for cheap trips, suv for mountains or
 lots of luggage, comfort for airport or general trips.
 Match the pickup point by meaning in any language. Use null if omitted, -1 if requested
-but unavailable. Active points by ID: {json.dumps(locations, ensure_ascii=False)}"""
+but unavailable. A pickup in any city outside Almaty is unavailable (location_id = -1).
+Active points by ID: {json.dumps(locations, ensure_ascii=False)}"""
     try:
         response = httpx.post(
             URL,

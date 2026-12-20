@@ -478,20 +478,19 @@ test("a failed logout can be retried before leaving the account", async ({ page 
   await expect(page).toHaveURL(/\/login/);
 });
 
-test("finder submits a class and clears results when inputs change", async ({ page }) => {
+test("finder leaves an omitted budget open and drops results after editing", async ({ page }) => {
   await installApiHarness(page);
+  await page.route("**/api/v1/recommendations/extract", route =>
+    route.fulfill({ json: { ...extractedTrip, daily_budget: null, location_id: null } }),
+  );
   await page.goto("/recommendations");
-  const submit = page.getByRole("button", { name: "Find my matches" });
+  await page.getByLabel("Describe your trip").fill("Car for a mountain trip tomorrow for two days");
   const request = page.waitForRequest("**/api/v1/recommendations");
-  await submit.click();
-  expect((await request).postDataJSON().preferred_class).toBe("comfort");
+  await page.getByRole("button", {name: "Find cars with AI"}).click();
+  expect((await request).postDataJSON().daily_budget).toBeNull();
   const cards = page.locator(".recommendation-card");
   await expect(cards).toHaveCount(1);
-  await page.getByLabel("Preferred class").selectOption("suv");
-  await expect(cards).toHaveCount(0);
-  await submit.click();
-  await expect(cards).toHaveCount(1);
-  await page.getByLabel("Daily budget (₸)").fill("10000");
+  await page.getByLabel("Describe your trip").fill("A different trip");
   await expect(cards).toHaveCount(0);
 });
 
@@ -659,15 +658,13 @@ test("trip prompt searches automatically and carries pickup through sign-in to c
     route.fulfill({ json: extractedTrip }),
   );
   await page.goto("/recommendations");
-  await expect(page.getByRole("option", { name: "Dostyk Plaza" })).toHaveCount(1);
   const input = page.getByLabel("Describe your trip");
-  await input.fill("SUV from Dostyk Plaza on December 21 at noon for two days");
+  await input.fill("SUV from Dostyk Plaza on December 21 at noon for two days, up to 29,500 ₸ a day");
   const search = page.waitForRequest("**/api/v1/recommendations");
   await input.press("Enter");
   const { location_id, ...criteria } = extractedTrip;
   expect((await search).postDataJSON()).toEqual(criteria);
-  await expect(page.getByLabel("Daily budget (₸)")).toHaveValue("29500");
-  await expect(page.getByLabel("Preferred class")).toHaveValue("suv");
+  await expect(page.locator(".finder-results .section-heading")).toContainText("SUV · Up to 29,500 ₸");
   await page.getByRole("link", { name: "View details" }).first().click();
   await page.getByRole("link", { name: "Sign in to book" }).click();
   await page.getByLabel("Email address").fill("alex@example.com");
@@ -678,7 +675,7 @@ test("trip prompt searches automatically and carries pickup through sign-in to c
   await expect(page.getByLabel("Return date & time")).toHaveValue("2099-12-23T12:00");
 });
 
-test("manual edits supersede pending extraction and remain usable on quota errors", async ({ page }) => {
+test("prompt edits supersede pending extraction and survive quota errors", async ({ page }) => {
   await installApiHarness(page);
   const endpoint = "**/api/v1/recommendations/extract";
   await page.goto("/recommendations");
@@ -688,15 +685,14 @@ test("manual edits supersede pending extraction and remain usable on quota error
   await page.route(endpoint, route => pending.resolve(route), { times: 1 });
   await submit.click();
   const route = await pending.promise;
-  const budget = page.getByLabel("Daily budget (₸)");
-  await budget.fill("21000");
+  const input = page.getByLabel("Describe your trip");
+  await input.fill("Economy car for two days starting tomorrow");
   const finished = page.waitForResponse(endpoint);
   await route.fulfill({ json: extractedTrip });
   await finished;
   await page.route(endpoint, (next) => next.fulfill({ status: 429 }));
   await submit.click();
   await expect(page.getByRole("alert")).toContainText("Too many requests");
-  await expect(budget).toHaveValue("21000");
-  await page.getByRole("button", { name: "Find my matches" }).click();
-  await expect(page.locator(".recommendation-card")).toHaveCount(1);
+  await expect(input).toHaveValue("Economy car for two days starting tomorrow");
+  await expect(page.locator(".recommendation-card")).toHaveCount(0);
 });

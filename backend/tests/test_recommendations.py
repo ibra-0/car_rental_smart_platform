@@ -70,3 +70,17 @@ def test_recommendations_limit_and_discount(client, admin_headers, car, rental):
     for result in response.json():
         assert result["quote"]["discount_percent"] == 20
         assert "Long-term rental discount applied" in result["reasons"]
+
+
+def test_no_budget_does_not_limit_the_daily_rate(client, admin_headers, car, rental):
+    client.post(
+        "/api/v1/admin/cars",
+        headers=admin_headers,
+        json={**CAR, "model": "Touring", "daily_price": 50000},
+    )
+    response = client.post(
+        "/api/v1/recommendations", json=recommendation_input(rental, daily_budget=None)
+    )
+    results = response.json()
+    assert {item["car"]["model"] for item in results} == {"Camry", "Touring"}
+    assert all("Within daily budget" not in item["reasons"] for item in results)

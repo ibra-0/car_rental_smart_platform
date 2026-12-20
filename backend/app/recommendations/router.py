@@ -16,7 +16,7 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
 
 class RecommendationRequest(RentalPeriod):
-    daily_budget: Money
+    daily_budget: Money | None
     preferred_class: CarClass
 
 
@@ -28,13 +28,15 @@ class RecommendationResponse(OutputModel):
 
 @router.post("", response_model=list[RecommendationResponse])
 def recommend(data: RecommendationRequest, db: Session = Depends(get_db)):
-    cars = db.scalars(
-        available_cars(data.starts_at, data.ends_at).where(Car.daily_price <= data.daily_budget)
-    ).all()
+    query = available_cars(data.starts_at, data.ends_at)
+    if data.daily_budget is not None:
+        query = query.where(Car.daily_price <= data.daily_budget)
     results = []
-    for car in cars:
+    for car in db.scalars(query):
         price = calculate_price(data.starts_at, data.ends_at, car.hourly_price, car.daily_price)
-        reasons = ["Within daily budget", "Available for the selected dates"]
+        reasons = ["Available for the selected dates"]
+        if data.daily_budget is not None:
+            reasons.insert(0, "Within daily budget")
         if car.car_class == data.preferred_class:
             reasons.append("Matches preferred class")
         if price.discount_percent:

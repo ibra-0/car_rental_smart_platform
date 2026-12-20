@@ -88,12 +88,11 @@ export interface TripFiltersDto {
 // The extraction endpoint returns wall times in Almaty, independent of browser timezone.
 export function mapTripFilters(
   dto: TripFiltersDto,
-  dailyBudget: number,
 ): RecommendationRequest {
   return {
     start: dto.starts_at.slice(0, 16),
     end: dto.ends_at.slice(0, 16),
-    dailyBudget: dto.daily_budget ?? dailyBudget,
+    dailyBudget: dto.daily_budget,
     preferredClass: dto.preferred_class,
     locationId: dto.location_id?.toString() ?? "",
   };

@@ -195,19 +195,19 @@ describe("DTO mappers and currency", () => {
   });
 });
 
-it("keeps local pickup times and the current daily limit if omitted from a prompt", () => {
+it("keeps local pickup times and leaves an omitted budget unrestricted", () => {
   const trip = mapTripFilters({
     starts_at: "2030-12-31T23:30:00+05:00",
     ends_at: "2031-01-02T23:30:00+05:00",
     preferred_class: "comfort",
     daily_budget: null,
     location_id: 2,
-  }, 23800);
+  });
   expect(trip).toEqual({
     start: "2030-12-31T23:30",
     end: "2031-01-02T23:30",
     preferredClass: "comfort",
-    dailyBudget: 23800,
+    dailyBudget: null,
     locationId: "2",
   });
 });

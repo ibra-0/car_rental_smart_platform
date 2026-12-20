@@ -21,7 +21,7 @@ export function TripPrompt({ searching, error, onSearch, onEdit }: Props) {
 
   return (
     <form
-      className="form-card trip-prompt"
+      className="trip-prompt"
       onSubmit={(event) => {
         event.preventDefault();
         if (text.trim().length >= 3) onSearch(text.trim());
@@ -52,13 +52,24 @@ export function TripPrompt({ searching, error, onSearch, onEdit }: Props) {
           }
         }}
       />
-      <div className="trip-examples">
-        <button type="button" onClick={() => edit(t("finder.airportExample"))}>
-          <Plane size={16} aria-hidden /> {t("finder.airport")}
-        </button>
-        <button type="button" onClick={() => edit(t("finder.mountainExample"))}>
-          <Mountain size={16} aria-hidden /> {t("finder.mountains")}
-        </button>
+      <div className="prompt-actions">
+        <div className="trip-examples">
+          <button
+            type="button"
+            onClick={() => edit(t("finder.airportExample"))}
+          >
+            <Plane size={16} aria-hidden /> {t("finder.airport")}
+          </button>
+          <button
+            type="button"
+            onClick={() => edit(t("finder.mountainExample"))}
+          >
+            <Mountain size={16} aria-hidden /> {t("finder.mountains")}
+          </button>
+        </div>
+        <Button type="submit" disabled={searching || text.trim().length < 3}>
+          {searching ? t("finder.searching") : t("finder.aiSubmit")}
+        </Button>
       </div>
       <p id="trip-privacy">{t("finder.privacy")}</p>
       {error && (
@@ -66,9 +77,6 @@ export function TripPrompt({ searching, error, onSearch, onEdit }: Props) {
           {t(error)}
         </p>
       )}
-      <Button type="submit" disabled={searching || text.trim().length < 3}>
-        {searching ? t("finder.searching") : t("finder.aiSubmit")}
-      </Button>
     </form>
   );
 }

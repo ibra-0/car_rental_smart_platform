@@ -32,7 +32,7 @@ Open the local URL printed by Vite, normally `http://localhost:5173`. The API's 
 | `/cars` | Public | Browse active vehicles with search, filters, sorting and availability by rental period |
 | `/cars/:id` | Public | Vehicle details, reference photos, rental quotes and reviews. Posting a review requires sign-in. |
 | `/search` | Public | Search vehicles, pickup locations and reviews. Signed-in users can also see bookings they have permission to view. |
-| `/recommendations` | Public | Request server-ranked vehicles using rental dates, daily budget and a required preferred class (initially Comfort) |
+| `/recommendations` | Public | Describe a trip in English or Russian. Gemini extracts dates, pickup point and optional daily budget, and suggests a class. The API ranks available cars. |
 | `/login`, `/register` | Public | Sign in with an existing account or register a customer account |
 | `/booking/:carId` | Signed in | Select rental dates and a pickup location, review the quote and submit a booking |
 | `/dashboard` | Signed in | View and cancel eligible reservations, edit the profile and read notifications |
