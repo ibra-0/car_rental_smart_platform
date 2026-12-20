@@ -120,6 +120,16 @@ Poll the user's booking list when needed or add a Refresh button. No WebSocket i
 
 ## Recommendations
 
+`POST /recommendations/extract` accepts a JSON body with a single `text` field
+(3–500 characters). Set `GEMINI_API_KEY` in the ignored root `.env` and recreate
+the API container to enable this optional feature. Gemini receives the trip text,
+local time and active pickup point IDs and names. The endpoint returns
+`starts_at` and `ends_at` in Almaty time, `preferred_class`, and nullable
+`daily_budget` and `location_id`. Keep the current daily limit if omitted.
+Pass the location to checkout. The fleet is shared across pickup points.
+The API returns 422 for unclear dates or an unknown point, 429 for rate limits,
+and 502 or 503 if extraction is unavailable. Manual search works independently.
+
 `POST /recommendations` is public:
 
 ```json

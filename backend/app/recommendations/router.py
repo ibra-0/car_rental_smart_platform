@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.bookings.availability import available_cars
@@ -8,6 +9,8 @@ from app.cars.models import Car, CarClass
 from app.cars.schemas import CarResponse, Money
 from app.common import OutputModel, RentalPeriod
 from app.db import get_db
+from app.locations.models import Location
+from app.recommendations.extraction import TripFilters, TripPrompt, extract_trip
 
 router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
@@ -56,3 +59,11 @@ def recommend(data: RecommendationRequest, db: Session = Depends(get_db)):
         )
     )
     return results[:5]
+
+
+@router.post("/extract")
+def extract(data: TripPrompt, db: Session = Depends(get_db)) -> TripFilters:
+    with db.begin():
+        points = select(Location.id, Location.name).where(Location.is_active.is_(True))
+        locations = dict(db.execute(points).all())
+    return extract_trip(data.text, locations)

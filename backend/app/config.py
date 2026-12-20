@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str
+    gemini_api_key: SecretStr = SecretStr("")
     jwt_secret: SecretStr = Field(min_length=32)
     cors_origins: list[str] = ["http://localhost:5173"]
 
