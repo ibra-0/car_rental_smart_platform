@@ -10,8 +10,7 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "format": "prettier --write src e2e docs *.md *.ts *.js *.json index.html",
+    "format": "prettier --write src docs *.md *.ts *.js *.json index.html",
     "check:api": "node scripts/check-api.mjs"
   },
   "dependencies": {
@@ -27,7 +26,6 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",

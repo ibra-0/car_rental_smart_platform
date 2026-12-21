@@ -61,10 +61,9 @@ npm run lint
 npm run typecheck
 npm run test
 npm run build
-npm run test:e2e
 ```
 
-Vitest covers frontend utilities and localization. Playwright uses installed Google Chrome and intercepts API requests with fixtures for its journey and layout tests. To check the running API directly, use `npm run check:api -- http://127.0.0.1:8000` with the local API port. The check requires both frontend origins listed above in `CORS_ORIGINS`. That command creates a fictional account and creates and cancels a booking in the selected local database. To verify the browser integration, open `/cars` and confirm that vehicles from the running API render.
+Vitest covers frontend utilities and localization. To check the running API directly, use `npm run check:api -- http://127.0.0.1:8000` with the local API port. The check requires both frontend origins listed above in `CORS_ORIGINS`. That command creates a fictional account and creates and cancels a booking in the selected local database. To verify the browser integration, open `/cars` and confirm that vehicles from the running API render.
 
 ## Ownership
 

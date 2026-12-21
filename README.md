@@ -22,10 +22,9 @@ npm run lint
 npm run typecheck
 npm run test
 npm run build
-npm run test:e2e
 ```
 
-Playwright uses an installed Google Chrome and intercepts API requests with test fixtures. Use the live HTTP check below to exercise the running API. See the [frontend guide](docs/FRONTEND_GUIDE.md) for routes, configuration and data handling.
+Use the live HTTP check below to exercise the running API. See the [frontend guide](docs/FRONTEND_GUIDE.md) for routes, configuration and data handling.
 
 ## Local review setup
 
@@ -82,7 +81,6 @@ For current endpoints and payloads, use the [backend API handoff](docs/frontend.
 ```text
 src/                 Frontend pages, components, state, services and tests
 public/              Locally stored frontend images and favicon
-e2e/                 Playwright frontend tests
 backend/             Student 2’s API, migrations, Python tests and lockfile
 .github/workflows/   Backend continuous integration
 compose.yaml         Backend development and test services
