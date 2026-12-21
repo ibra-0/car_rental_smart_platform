@@ -25,7 +25,7 @@ npm run build
 npm run test:e2e
 ```
 
-Playwright uses an installed Google Chrome and intercepts API requests with test fixtures. Use the live HTTP check below to exercise the running API. See the [frontend guide](docs/FRONTEND_GUIDE.md) for routes, configuration and data handling, and the [initial verification report](docs/VERIFICATION.md) for historical results.
+Playwright uses an installed Google Chrome and intercepts API requests with test fixtures. Use the live HTTP check below to exercise the running API. See the [frontend guide](docs/FRONTEND_GUIDE.md) for routes, configuration and data handling.
 
 ## Local review setup
 
@@ -55,7 +55,7 @@ Run the live HTTP check against the local API:
 npm run check:api -- http://127.0.0.1:8010
 ```
 
-The check expects both `http://localhost:5173` and `http://127.0.0.1:5173` in the local API’s `CORS_ORIGINS`. It creates a fictional local account, creates and cancels a reservation, and verifies authentication, permissions, availability, recommendations and CORS. Credentials remain in process memory. It refuses remote hosts to avoid test writes to a deployed service. It tests the API directly; it does not imply frontend/backend integration. See [the local review](docs/LOCAL_REVIEW.md) for findings.
+The check expects both `http://localhost:5173` and `http://127.0.0.1:5173` in the local API’s `CORS_ORIGINS`. It creates a fictional local account, creates and cancels a reservation, and verifies authentication, permissions, availability, recommendations and CORS. Credentials remain in process memory. It refuses remote hosts to avoid test writes to a deployed service. It tests the API directly; it does not imply frontend/backend integration.
 
 ## Backend
 
